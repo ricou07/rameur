@@ -4,6 +4,14 @@
 
 const CUMULATIVE = ['distance', 'energy'];
 const INSTANT = ['strokeRate', 'power', 'heartRate', 'pace'];
+// Au-delà, l'incrément entre deux paquets est physiquement impossible (paquet corrompu) :
+// marge fixe + vitesse maximale (20 m/s, 5 kcal/s, très au-delà du possible) × temps écoulé.
+const MAX_STEP = { distance: 200, energy: 50 };
+const MAX_RATE = { distance: 20, energy: 5 };
+// Valeurs FTMS signifiant « non disponible ».
+const NOT_AVAILABLE = { distance: 0xffffff, energy: 0xffff };
+// Sans données depuis ce délai, le rameur est considéré à l'arrêt ou déconnecté.
+const STALE_MS = 5000;
 
 export class Session {
   constructor() {
@@ -13,6 +21,7 @@ export class Session {
     this.resumedAt = null;
     this.lastNow = null;
     this.lastSecond = null;
+    this.lastDataAt = null;
     this.raw = {};          // dernière valeur brute des compteurs du rameur
     this.current = { distance: 0, energy: 0, strokeRate: 0, power: 0, heartRate: 0, pace: 0 };
     this.samples = [];
@@ -47,15 +56,18 @@ export class Session {
 
   update(data, now) {
     for (const key of CUMULATIVE) {
-      if (data[key] === undefined) continue;
+      if (data[key] === undefined || data[key] === NOT_AVAILABLE[key]) continue;
       const prev = this.raw[key];
       this.raw[key] = data[key];
       if (prev === undefined || this.state !== 'running') continue;
-      if (data[key] > prev) this.current[key] += data[key] - prev;
+      const step = data[key] - prev;
+      const dt = Math.max(0, (now - (this.lastDataAt ?? now)) / 1000);
+      if (step > 0 && step <= MAX_STEP[key] + MAX_RATE[key] * dt) this.current[key] += step;
     }
     for (const key of INSTANT) {
       if (data[key] !== undefined) this.current[key] = data[key];
     }
+    this.lastDataAt = now;
     if (this.state === 'running') this.lastNow = now;
   }
 
@@ -65,6 +77,9 @@ export class Session {
     if (second === this.lastSecond) return;
     this.lastSecond = second;
     this.lastNow = now;
+    if (this.lastDataAt != null && now - this.lastDataAt > STALE_MS) {
+      for (const key of INSTANT) this.current[key] = 0;
+    }
     this.samples.push({ t: now, ...this.current });
   }
 
@@ -90,8 +105,8 @@ export class Session {
   }
 
   toJSON() {
-    const { state, startedAt, activeMs, resumedAt, lastNow, lastSecond, raw, current, samples } = this;
-    return { state, startedAt, activeMs, resumedAt, lastNow, lastSecond, raw, current, samples };
+    const { state, startedAt, activeMs, resumedAt, lastNow, lastSecond, lastDataAt, raw, current, samples } = this;
+    return { state, startedAt, activeMs, resumedAt, lastNow, lastSecond, lastDataAt, raw, current, samples };
   }
 
   static fromJSON(obj) {

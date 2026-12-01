@@ -92,7 +92,18 @@ function setStatus(text) {
   const el = $('ble-status');
   el.textContent = text;
   el.className = 'pill ' + (text === 'connecté' ? 'ok' : text === 'déconnecté' ? 'bad' : '');
+  $('lost-box').hidden = text === 'connecté' || !session || session.state === 'finished';
 }
+
+$('btn-reconnect').addEventListener('click', async () => {
+  await conn.reconnect();
+  if ($('ble-status').textContent === 'connecté') return;
+  try {
+    await conn.connect();   // l'appareil a changé ou n'est plus connu : nouvelle sélection
+  } catch (e) {
+    if (e.name !== 'NotFoundError') alert(`Connexion impossible : ${e.message}`);
+  }
+});
 
 conn.onStatus = setStatus;
 conn.onData = (data) => {

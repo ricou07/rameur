@@ -78,3 +78,38 @@ test('allure moyenne = secondes / distance × 500, 0 sans distance', () => {
   const e = new Session(); e.start(0); e.finish(10000);
   assert.equal(e.summary().avgPace, 0);
 });
+
+test('sans données depuis 5 s, les valeurs instantanées retombent à 0', () => {
+  const s = new Session();
+  s.start(0);
+  s.update({ distance: 0, power: 180, strokeRate: 26, pace: 110, heartRate: 140 }, 500);
+  s.tick(1000);
+  assert.equal(s.samples.at(-1).power, 180);
+  s.tick(7000);
+  const last = s.samples.at(-1);
+  assert.deepEqual([last.power, last.strokeRate, last.pace, last.heartRate], [0, 0, 0, 0]);
+  s.update({ power: 150 }, 8000);
+  s.tick(8000);
+  assert.equal(s.samples.at(-1).power, 150);
+});
+
+test('un saut de distance impossible est ignoré', () => {
+  const s = new Session();
+  s.start(0);
+  s.update({ distance: 100 }, 0);
+  s.update({ distance: 110 }, 1000);
+  s.update({ distance: 60000 }, 2000);   // paquet corrompu
+  s.update({ distance: 60005 }, 3000);
+  s.tick(3000);
+  assert.equal(s.samples.at(-1).distance, 15);
+});
+
+test('énergie 0xFFFF (non disponible) ignorée', () => {
+  const s = new Session();
+  s.start(0);
+  s.update({ energy: 10 }, 0);
+  s.update({ energy: 0xffff }, 1000);
+  s.update({ energy: 12 }, 2000);
+  s.tick(2000);
+  assert.equal(s.samples.at(-1).energy, 2);
+});

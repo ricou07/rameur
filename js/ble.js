@@ -20,6 +20,8 @@ export class RowerConnection {
     this.onData = () => {};
     this.onStatus = () => {};
     this.wanted = false;
+    this.retryDelayMs = 3000;
+    this._retrying = false;
     this._onNotify = (e) => this.onData(parseRowerData(e.target.value));
     this._onDisconnect = () => this._reconnect();
   }
@@ -55,18 +57,36 @@ export class RowerConnection {
     await ch.startNotifications();
   }
 
+  // Réessaie tant que la séance veut le rameur (jusqu'à disconnect()).
   async _reconnect() {
-    if (!this.wanted) { this.onStatus('déconnecté'); return; }
-    for (let i = 0; i < 3 && this.wanted; i++) {
-      this.onStatus('reconnexion…');
-      await wait(2000);
-      try {
-        await this._subscribe();
-        this.onStatus('connecté');
-        return;
-      } catch { /* nouvel essai */ }
+    if (this._retrying) return;
+    this._retrying = true;
+    try {
+      while (this.wanted) {
+        this.onStatus('reconnexion…');
+        await wait(this.retryDelayMs);
+        if (!this.wanted) break;
+        try {
+          await this._subscribe();
+          this.onStatus('connecté');
+          return;
+        } catch { /* nouvel essai */ }
+      }
+      this.onStatus('déconnecté');
+    } finally {
+      this._retrying = false;
     }
-    this.onStatus('déconnecté');
+  }
+
+  // Reconnexion manuelle au même appareil, sans repasser par la liste.
+  async reconnect() {
+    this.wanted = true;
+    try {
+      await this._subscribe();
+      this.onStatus('connecté');
+    } catch {
+      this._reconnect();
+    }
   }
 
   disconnect() {
