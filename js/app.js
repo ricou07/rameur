@@ -6,6 +6,12 @@ import { buildTcx } from './tcx.js';
 import { authorizeUrl, exchangeCode, uploadTcx, isConfigured, isConnected } from './strava.js';
 
 const SAVE_KEY = 'seance_en_cours';
+const AIDE_LISTE_VIDE = `Aucun appareil choisi. Si la liste était vide, vérifie :
+• la localisation (GPS) de la tablette est activée ;
+• Chrome a l'autorisation « Appareils à proximité » et « Position »
+  (Paramètres Android → Applications → Chrome → Autorisations) ;
+• le rameur n'est pas déjà connecté à l'appli Merach, Kinomap ou un téléphone ;
+• la console du rameur est allumée (donne quelques coups juste avant).`;
 const $ = (id) => document.getElementById(id);
 
 const conn = new RowerConnection();
@@ -129,7 +135,8 @@ $('btn-connect').addEventListener('click', async () => {
     show('screen-live');
     render();
   } catch (e) {
-    if (e.name !== 'NotFoundError') alert(`Connexion impossible : ${e.message}`);
+    $('diag-out').textContent = e.name === 'NotFoundError' ? AIDE_LISTE_VIDE : `Connexion impossible : ${e.message}`;
+    $('diag-out').hidden = false;
   }
 });
 
@@ -355,7 +362,7 @@ $('btn-diagnose').addEventListener('click', async () => {
     out.textContent = `${r.name}\n` + r.services
       .map((s) => `service ${s.service}\n${s.characteristics.map((c) => `  ${c}`).join('\n')}`).join('\n');
   } catch (e) {
-    out.textContent = `Diagnostic : ${e.message}`;
+    out.textContent = e.name === 'NotFoundError' ? AIDE_LISTE_VIDE : `Diagnostic : ${e.message}`;
   }
   out.hidden = false;
 });
