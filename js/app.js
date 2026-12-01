@@ -1,0 +1,352 @@
+// Liaison entre l'interface et les modules : Bluetooth, séance, sauvegarde, Strava.
+
+import { RowerConnection, bluetoothAvailable, diagnose } from './ble.js';
+import { Session } from './session.js';
+import { buildTcx } from './tcx.js';
+import { authorizeUrl, exchangeCode, uploadTcx, isConfigured, isConnected } from './strava.js';
+
+const SAVE_KEY = 'seance_en_cours';
+const $ = (id) => document.getElementById(id);
+
+const conn = new RowerConnection();
+let session = null;
+let timer = null;
+let wakeLock = null;
+let live = {};            // dernières valeurs reçues, affichées même avant « Démarrer »
+let previousScreen = 'screen-connect';
+
+// ---------- utilitaires ----------
+
+function show(id) {
+  for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
+}
+
+function currentScreen() {
+  return [...document.querySelectorAll('.screen')].find((s) => !s.hidden)?.id;
+}
+
+export function fmtTime(sec) {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = Math.floor(sec % 60);
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function fmtPace(sec) {
+  return sec > 0 && sec < 3600 ? fmtTime(sec) : '–';
+}
+
+function safeStorage(fn, fallback = null) {
+  try { return fn(); } catch { return fallback; }
+}
+
+function save() {
+  if (session) safeStorage(() => localStorage.setItem(SAVE_KEY, JSON.stringify(session)));
+}
+
+function clearSaved() {
+  safeStorage(() => localStorage.removeItem(SAVE_KEY));
+}
+
+function loadSaved() {
+  const raw = safeStorage(() => localStorage.getItem(SAVE_KEY));
+  if (!raw) return null;
+  try { return Session.fromJSON(JSON.parse(raw)); } catch { return null; }
+}
+
+async function keepAwake() {
+  try {
+    if ('wakeLock' in navigator && document.visibilityState === 'visible') {
+      wakeLock = await navigator.wakeLock.request('screen');
+    }
+  } catch { /* refusé : l'écran pourra s'éteindre */ }
+}
+
+function releaseAwake() {
+  wakeLock?.release().catch(() => {});
+  wakeLock = null;
+}
+
+// ---------- affichage en direct ----------
+
+function render() {
+  const c = session ? session.current : { distance: 0, energy: 0, ...live };
+  $('v-time').textContent = fmtTime(session ? session.activeSeconds : 0);
+  $('v-distance').textContent = Math.round(c.distance || 0);
+  $('v-pace').textContent = fmtPace(c.pace || 0);
+  $('v-spm').textContent = Math.round(c.strokeRate || 0);
+  $('v-power').textContent = Math.round(c.power || 0);
+  $('v-energy').textContent = Math.round(c.energy || 0);
+  if ((c.heartRate || 0) > 0) {
+    $('tile-hr').hidden = false;
+    $('v-hr').textContent = c.heartRate;
+  }
+  const state = session?.state ?? 'idle';
+  $('btn-start').hidden = state !== 'idle';
+  $('btn-pause').hidden = state === 'idle';
+  $('btn-pause').textContent = state === 'paused' ? 'Reprendre' : 'Pause';
+  $('btn-finish').hidden = state === 'idle';
+}
+
+function setStatus(text) {
+  const el = $('ble-status');
+  el.textContent = text;
+  el.className = 'pill ' + (text === 'connecté' ? 'ok' : text === 'déconnecté' ? 'bad' : '');
+}
+
+conn.onStatus = setStatus;
+conn.onData = (data) => {
+  Object.assign(live, data);
+  session?.update(data, Date.now());
+  if (currentScreen() === 'screen-live') render();
+};
+
+function startTimer() {
+  clearInterval(timer);
+  timer = setInterval(() => {
+    session.tick(Date.now());
+    save();
+    render();
+  }, 1000);
+}
+
+// ---------- séance ----------
+
+$('btn-connect').addEventListener('click', async () => {
+  try {
+    await conn.connect();
+    show('screen-live');
+    render();
+  } catch (e) {
+    if (e.name !== 'NotFoundError') alert(`Connexion impossible : ${e.message}`);
+  }
+});
+
+$('btn-start').addEventListener('click', () => {
+  session = new Session();
+  const now = Date.now();
+  session.start(now);
+  session.update(live, now);   // valeurs actuelles du rameur = point de départ
+  keepAwake();
+  startTimer();
+  render();
+});
+
+$('btn-pause').addEventListener('click', () => {
+  const now = Date.now();
+  if (session.state === 'running') {
+    session.pause(now);
+  } else {
+    session.resume(now);
+    keepAwake();
+  }
+  save();
+  render();
+});
+
+$('btn-finish').addEventListener('click', () => {
+  if (!confirm('Terminer la séance ?')) return;
+  finishSession(Date.now());
+});
+
+function finishSession(now) {
+  clearInterval(timer);
+  session.finish(now);
+  save();
+  releaseAwake();
+  conn.disconnect();
+  showSummary();
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && session?.state === 'running') keepAwake();
+});
+
+// ---------- séance non terminée retrouvée au chargement ----------
+
+function offerResume(saved) {
+  // Le temps passé page fermée ne compte pas : on bascule en pause.
+  if (saved.state === 'running') saved.pause(saved.lastNow ?? saved.resumedAt);
+  if (saved.state !== 'paused') return false;
+  $('resume-info').textContent = `${Math.round(saved.current.distance)} m, ${fmtTime(saved.activeSeconds)}`;
+  $('resume-box').hidden = false;
+  $('btn-resume-saved').onclick = async () => {
+    try {
+      await conn.connect();
+    } catch (e) {
+      if (e.name !== 'NotFoundError') alert(`Connexion impossible : ${e.message}`);
+      return;
+    }
+    session = saved;
+    $('resume-box').hidden = true;
+    startTimer();
+    show('screen-live');
+    render();
+  };
+  $('btn-finish-saved').onclick = () => {
+    session = saved;
+    $('resume-box').hidden = true;
+    finishSession(saved.lastNow ?? Date.now());
+  };
+  return true;
+}
+
+// ---------- résumé ----------
+
+function showSummary() {
+  const s = session.summary();
+  $('s-time').textContent = fmtTime(s.seconds);
+  $('s-distance').textContent = `${Math.round(s.distance)} m`;
+  $('s-pace').textContent = `${fmtPace(s.avgPace)} /500 m`;
+  $('s-power').textContent = `${s.avgPower} W`;
+  $('s-spm').textContent = `${s.avgStrokeRate} cps/min`;
+  $('s-energy').textContent = `${Math.round(s.energy)} kcal`;
+  $('s-hr-row').hidden = s.maxHeartRate === 0;
+  $('s-hr').textContent = `${s.maxHeartRate} bpm`;
+  $('strava-msg').textContent = isConnected(localStorage) ? ''
+    : 'Strava n\'est pas encore connecté : va dans ⚙ Réglages, ou télécharge le fichier.';
+  $('btn-strava').disabled = !isConnected(localStorage) || session.samples.length === 0;
+  show('screen-summary');
+}
+
+function fileName() {
+  const d = new Date(session.startedAt);
+  const p = (n) => String(n).padStart(2, '0');
+  return `aviron-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.tcx`;
+}
+
+$('btn-download').addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([buildTcx(session)], { type: 'application/xml' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: fileName() });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+$('btn-strava').addEventListener('click', async () => {
+  const btn = $('btn-strava');
+  const msg = $('strava-msg');
+  btn.disabled = true;
+  msg.textContent = 'Envoi en cours…';
+  try {
+    const name = $('activity-name').value.trim() || 'Aviron';
+    const { activityId } = await uploadTcx(buildTcx(session), name, localStorage);
+    msg.innerHTML = `Séance publiée ! <a href="https://www.strava.com/activities/${activityId}" target="_blank" rel="noopener">Voir sur Strava</a>`;
+    clearSaved();
+  } catch (e) {
+    const reseau = e instanceof TypeError;
+    msg.textContent = reseau
+      ? 'Envoi impossible (réseau ou Strava refuse l\'envoi depuis la page). Télécharge le fichier et dépose-le sur strava.com/upload.'
+      : `Échec : ${e.message}`;
+    btn.disabled = false;
+  }
+});
+
+$('btn-new').addEventListener('click', () => {
+  clearSaved();
+  session = null;
+  live = {};
+  $('tile-hr').hidden = true;
+  show('screen-connect');
+});
+
+// ---------- réglages Strava ----------
+
+function redirectUri() {
+  return location.origin + location.pathname;
+}
+
+function renderSettings() {
+  $('client-id').value = safeStorage(() => localStorage.getItem('strava_client_id'), '') || '';
+  $('client-secret').value = safeStorage(() => localStorage.getItem('strava_client_secret'), '') || '';
+  $('callback-domain').textContent = location.hostname;
+  const ok = isConnected(localStorage);
+  $('strava-state').textContent = ok ? 'Strava connecté' : 'Strava non connecté';
+  $('strava-state').className = 'pill ' + (ok ? 'ok' : '');
+  $('btn-strava-forget').disabled = !ok;
+}
+
+$('btn-settings').addEventListener('click', () => {
+  if (currentScreen() !== 'screen-settings') previousScreen = currentScreen();
+  renderSettings();
+  show('screen-settings');
+});
+
+$('btn-back').addEventListener('click', () => {
+  if (previousScreen === 'screen-summary' && session) showSummary();
+  else show(previousScreen);
+});
+
+$('btn-strava-connect').addEventListener('click', () => {
+  const id = $('client-id').value.trim();
+  const secret = $('client-secret').value.trim();
+  if (!id || !secret) { alert('Renseigne le Client ID et le Client Secret.'); return; }
+  localStorage.setItem('strava_client_id', id);
+  localStorage.setItem('strava_client_secret', secret);
+  save();
+  location.href = authorizeUrl(id, redirectUri());
+});
+
+$('btn-strava-forget').addEventListener('click', () => {
+  localStorage.removeItem('strava_tokens');
+  renderSettings();
+});
+
+async function handleOAuthReturn() {
+  const params = new URLSearchParams(location.search);
+  if (!params.has('code') && !params.has('error')) return false;
+  history.replaceState(null, '', redirectUri());
+  renderSettings();
+  show('screen-settings');
+  if (params.has('error')) {
+    $('strava-state').textContent = 'Connexion Strava refusée';
+    return true;
+  }
+  if (!isConfigured(localStorage)) return true;
+  try {
+    await exchangeCode(params.get('code'), localStorage);
+  } catch (e) {
+    alert(e instanceof TypeError
+      ? 'Strava refuse la connexion depuis cette page (réseau ou sécurité du navigateur).'
+      : e.message);
+  }
+  renderSettings();
+  return true;
+}
+
+// ---------- démarrage ----------
+
+async function init() {
+  if (!bluetoothAvailable()) {
+    $('no-bluetooth').hidden = false;
+    $('btn-connect').disabled = true;
+    $('btn-diagnose').hidden = true;
+  }
+  const oauth = await handleOAuthReturn();
+  const saved = loadSaved();
+  if (saved) {
+    if (saved.state === 'finished') {
+      session = saved;
+      if (!oauth) showSummary();
+      else previousScreen = 'screen-summary';
+    } else {
+      offerResume(saved);
+    }
+  }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+$('btn-diagnose').addEventListener('click', async () => {
+  const out = $('diag-out');
+  try {
+    const r = await diagnose();
+    out.textContent = `${r.name}\n` + r.services
+      .map((s) => `service ${s.service}\n${s.characteristics.map((c) => `  ${c}`).join('\n')}`).join('\n');
+  } catch (e) {
+    out.textContent = `Diagnostic : ${e.message}`;
+  }
+  out.hidden = false;
+});
+
+init();

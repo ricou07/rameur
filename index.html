@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1116">
+  <title>Rameur</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Rameur</h1>
+    <span id="ble-status" class="pill">non connecté</span>
+    <button id="btn-settings" class="icon" aria-label="Réglages">⚙</button>
+  </header>
+
+  <!-- Connexion -->
+  <section id="screen-connect" class="screen">
+    <p id="no-bluetooth" class="warn" hidden>
+      Ce navigateur ne gère pas le Bluetooth. Ouvre cette page dans <strong>Chrome</strong>
+      (tablette Android) ou <strong>Chrome / Edge</strong> (PC).
+    </p>
+    <div id="resume-box" class="card" hidden>
+      <p>Une séance n'a pas été terminée (<span id="resume-info"></span>).</p>
+      <div class="row">
+        <button id="btn-resume-saved" class="primary">Reprendre</button>
+        <button id="btn-finish-saved">Terminer</button>
+      </div>
+    </div>
+    <button id="btn-connect" class="primary big">Connecter le rameur</button>
+    <p class="hint">Allume le rameur et commence à ramer quelques coups pour le réveiller,
+      puis choisis-le dans la liste.</p>
+    <button id="btn-diagnose" class="link">Diagnostic Bluetooth</button>
+    <pre id="diag-out" hidden></pre>
+  </section>
+
+  <!-- Séance -->
+  <section id="screen-live" class="screen" hidden>
+    <div class="tiles">
+      <div class="tile"><span class="label">Temps</span><span id="v-time" class="value">0:00</span></div>
+      <div class="tile"><span class="label">Distance</span><span class="value"><span id="v-distance">0</span><small> m</small></span></div>
+      <div class="tile"><span class="label">Allure /500 m</span><span id="v-pace" class="value">–</span></div>
+      <div class="tile"><span class="label">Coups/min</span><span id="v-spm" class="value">0</span></div>
+      <div class="tile"><span class="label">Watts</span><span id="v-power" class="value">0</span></div>
+      <div class="tile"><span class="label">Calories</span><span id="v-energy" class="value">0</span></div>
+      <div class="tile" id="tile-hr" hidden><span class="label">Cœur</span><span id="v-hr" class="value">0</span></div>
+    </div>
+    <div class="controls">
+      <button id="btn-start" class="primary big">Démarrer</button>
+      <button id="btn-pause" class="big" hidden>Pause</button>
+      <button id="btn-finish" class="danger big" hidden>Terminer</button>
+    </div>
+  </section>
+
+  <!-- Résumé -->
+  <section id="screen-summary" class="screen" hidden>
+    <h2>Séance terminée</h2>
+    <dl class="summary">
+      <div><dt>Temps</dt><dd id="s-time"></dd></div>
+      <div><dt>Distance</dt><dd id="s-distance"></dd></div>
+      <div><dt>Allure moyenne</dt><dd id="s-pace"></dd></div>
+      <div><dt>Puissance moyenne</dt><dd id="s-power"></dd></div>
+      <div><dt>Cadence moyenne</dt><dd id="s-spm"></dd></div>
+      <div><dt>Calories</dt><dd id="s-energy"></dd></div>
+      <div id="s-hr-row"><dt>FC max</dt><dd id="s-hr"></dd></div>
+    </dl>
+    <label class="field">Nom de l'activité
+      <input id="activity-name" type="text" value="Aviron – Merach MR-R11">
+    </label>
+    <div class="row">
+      <button id="btn-strava" class="strava big">Envoyer sur Strava</button>
+      <button id="btn-download" class="big">Télécharger le fichier</button>
+    </div>
+    <p id="strava-msg" class="hint"></p>
+    <button id="btn-new" class="link">Nouvelle séance</button>
+  </section>
+
+  <!-- Réglages -->
+  <section id="screen-settings" class="screen" hidden>
+    <h2>Strava</h2>
+    <p id="strava-state" class="pill"></p>
+    <details class="card">
+      <summary>Comment obtenir ces deux codes (une seule fois)</summary>
+      <ol>
+        <li>Va sur <a href="https://www.strava.com/settings/api" target="_blank" rel="noopener">strava.com/settings/api</a>.</li>
+        <li>Crée une application : nom libre (ex. « Mon rameur »), catégorie « Training », site web : l'adresse de cette page.</li>
+        <li>« Authorization Callback Domain » : <code id="callback-domain"></code></li>
+        <li>Copie ici le <strong>Client ID</strong> et le <strong>Client Secret</strong>.</li>
+      </ol>
+      <p class="hint">Ces codes restent dans ce navigateur, sur cet appareil. Refais la manipulation sur chaque appareil.</p>
+    </details>
+    <label class="field">Client ID <input id="client-id" inputmode="numeric" autocomplete="off"></label>
+    <label class="field">Client Secret <input id="client-secret" type="password" autocomplete="off"></label>
+    <div class="row">
+      <button id="btn-strava-connect" class="strava">Connecter Strava</button>
+      <button id="btn-strava-forget">Déconnecter</button>
+    </div>
+    <button id="btn-back" class="link">← Retour</button>
+  </section>
+</body>
+</html>

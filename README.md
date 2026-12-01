@@ -1,0 +1,51 @@
+# Rameur — Merach MR-R11 → écran + Strava
+
+Page web qui se connecte en Bluetooth au rameur Merach MR-R11, affiche la séance en direct
+(temps, distance, allure /500 m, coups/min, watts, calories, fréquence cardiaque) et l'envoie
+sur Strava en activité **Aviron**.
+
+Fonctionne dans **Chrome sur Android** et **Chrome / Edge sur Windows**. Pas sur iPad/iPhone
+(Safari ne gère pas le Bluetooth).
+
+## Utilisation
+
+1. Allume le rameur et donne quelques coups pour le réveiller.
+2. Ouvre la page, touche **Connecter le rameur** et choisis-le dans la liste.
+3. **Démarrer**, rame, **Pause** si besoin, puis **Terminer**.
+4. Sur le résumé : **Envoyer sur Strava** (ou **Télécharger le fichier** et dépose-le sur
+   <https://www.strava.com/upload/select>).
+
+La séance est sauvegardée chaque seconde : si la page se ferme, elle est proposée à la
+reprise au prochain lancement.
+
+Si le rameur n'apparaît pas dans la liste, utilise **Diagnostic Bluetooth** et envoie le
+résultat : il indique ce que le rameur expose.
+
+## Installer sur la tablette
+
+Ouvre la page dans Chrome → menu ⋮ → **Ajouter à l'écran d'accueil**. L'appli s'ouvre
+ensuite en plein écran comme une appli normale.
+
+## Connecter Strava (une fois par appareil)
+
+1. Va sur <https://www.strava.com/settings/api> et crée une application :
+   - nom : libre (ex. « Mon rameur ») ; catégorie : Training ;
+   - site web : l'adresse de la page ;
+   - **Authorization Callback Domain** : le domaine de la page, par ex. `monpseudo.github.io`.
+2. Dans la page, ⚙ **Réglages** : colle le **Client ID** et le **Client Secret**, puis
+   **Connecter Strava** et accepte.
+
+Les codes et l'accès Strava restent dans le navigateur de l'appareil ; ils ne sont jamais
+dans le code publié.
+
+## Mise en ligne (GitHub Pages)
+
+Le Bluetooth n'est autorisé que sur une page en HTTPS. Publie ce dossier sur GitHub, puis
+dans le dépôt : **Settings → Pages → Deploy from a branch → `main` / root**. La page est
+servie à `https://<pseudo>.github.io/<dépôt>/`.
+
+## Développement
+
+- Tests : `npm test` (Node 18 ou plus récent, aucune dépendance).
+- Serveur local : `node tools/serve.js` puis <http://localhost:8090/> (le Bluetooth est
+  autorisé sur `localhost`).
