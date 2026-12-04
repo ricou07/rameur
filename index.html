@@ -14,6 +14,7 @@
   <header>
     <h1>Rameur</h1>
     <span id="ble-status" class="pill">non connecté</span>
+    <button id="btn-voice" class="icon" aria-label="Voix">🔊</button>
     <button id="btn-settings" class="icon" aria-label="Réglages">⚙</button>
   </header>
 
@@ -42,6 +43,17 @@
     <div id="lost-box" class="warn row" hidden>
       <span>Liaison avec le rameur perdue. Donne quelques coups pour le réveiller.</span>
       <button id="btn-reconnect" class="primary">Reconnecter le rameur</button>
+    </div>
+    <div id="picker" hidden>
+      <h2>Choisis ta séance</h2>
+      <div id="picker-list"></div>
+    </div>
+    <div id="guide" hidden>
+      <div class="g-head">
+        <div><span id="g-left" class="g-left">0:00</span><span class="label">restant</span></div>
+        <div class="g-info"><div id="g-now"></div><div id="g-next" class="hint"></div></div>
+      </div>
+      <div id="g-band" class="band"></div>
     </div>
     <div class="tiles">
       <div class="tile"><span class="label">Temps</span><span id="v-time" class="value">0:00</span></div>

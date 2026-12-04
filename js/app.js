@@ -4,8 +4,13 @@ import { RowerConnection, bluetoothAvailable, diagnose } from './ble.js';
 import { Session } from './session.js';
 import { buildTcx } from './tcx.js';
 import { authorizeUrl, exchangeCode, uploadTcx, isConfigured, isConnected } from './strava.js';
+import { listByFamily, findWorkout, workoutSeconds, LEVELS } from './workouts.js';
+import { positionAt } from './guide.js';
+import { Coach } from './coach.js';
+import { createVoice } from './voice.js';
 
 const SAVE_KEY = 'seance_en_cours';
+const PROG_KEY = 'seance_programme';
 const AIDE_LISTE_VIDE = `Aucun appareil choisi. Si la liste était vide, vérifie :
 • la localisation (GPS) de l'appareil est activée ;
 • Chrome a l'autorisation « Appareils à proximité » et « Position »
@@ -21,6 +26,9 @@ let timer = null;
 let wakeLock = null;
 let live = {};            // dernières valeurs reçues, affichées même avant « Démarrer »
 let previousScreen = 'screen-connect';
+let selectedId = 'libre'; // séance choisie dans la liste
+let guided = null;        // { workout, coach } pendant une séance guidée
+const voice = createVoice(localStorage);
 
 // ---------- utilitaires ----------
 
@@ -53,6 +61,7 @@ function save() {
 
 function clearSaved() {
   safeStorage(() => localStorage.removeItem(SAVE_KEY));
+  safeStorage(() => localStorage.removeItem(PROG_KEY));
 }
 
 function loadSaved() {
@@ -89,11 +98,83 @@ function render() {
     $('v-hr').textContent = c.heartRate;
   }
   const state = session?.state ?? 'idle';
+  $('picker').hidden = state !== 'idle';
+  $('guide').hidden = !guided;
+  $('screen-live').classList.toggle('guided', !!guided);
+  if (guided) renderGuide(c.strokeRate || 0);
+  else $('v-spm').className = 'value';
   $('btn-start').hidden = state !== 'idle';
   $('btn-pause').hidden = state === 'idle';
   $('btn-pause').textContent = state === 'paused' ? 'Reprendre' : 'Pause';
   $('btn-finish').hidden = state === 'idle';
 }
+
+// ---------- séances guidées ----------
+
+function renderPicker() {
+  const card = (id, title, meta, mini = '') => `<button class="wcard${id === selectedId ? ' sel' : ''}" data-id="${id}">
+      <span class="wtitle">${title}</span><span class="wmeta">${meta}</span>${mini}</button>`;
+  let html = `<div class="cards">${card('libre', 'Séance libre', 'Sans programme : tu rames à ton rythme.')}</div>`;
+  for (const f of listByFamily()) {
+    if (!f.workouts.length) continue;
+    html += `<div class="family"><h3>${f.label}</h3><div class="cards">`;
+    for (const w of f.workouts) {
+      const total = workoutSeconds(w);
+      const mini = `<span class="mini">${w.blocks.map((b) => `<span style="flex:${b.seconds} 1 0;height:${barHeight(b.spm)}%"></span>`).join('')}</span>`;
+      html += card(w.id, `${w.name}<span class="lvl ${w.level}">${LEVELS[w.level]}</span>`,
+        `${Math.round(total / 60)} min · ${w.description}`, mini);
+    }
+    html += '</div></div>';
+  }
+  $('picker-list').innerHTML = html;
+}
+
+function barHeight(spm) {
+  return Math.round(35 + Math.min(Math.max((spm - 15) / 25, 0), 1) * 65);
+}
+
+$('picker-list').addEventListener('click', (e) => {
+  const btn = e.target.closest('.wcard');
+  if (!btn) return;
+  selectedId = btn.dataset.id;
+  for (const b of document.querySelectorAll('.wcard')) b.classList.toggle('sel', b === btn);
+  $('btn-start').textContent = selectedId === 'libre' ? 'Démarrer' : 'Démarrer la séance';
+});
+
+function startGuided(workout, startAt) {
+  guided = { workout, coach: new Coach(workout, { speak: voice.speak, startAt }) };
+  $('g-band').innerHTML = workout.blocks.map((b) => `<div class="blk" style="flex-grow:${b.seconds};height:${barHeight(b.spm)}%">`
+    + `${b.spm}<small>m${b.knob}</small></div>`).join('') + '<div class="cursor"></div>';
+}
+
+function renderGuide(spm) {
+  const { workout } = guided;
+  const t = session ? session.activeSeconds : 0;
+  const p = positionAt(workout, t);
+  $('g-left').textContent = fmtTime(Math.ceil(p.totalRemaining));
+  $('g-now').textContent = `Bloc ${p.index + 1}/${workout.blocks.length} · ${p.block.spm} cps/min · molette ${p.block.knob}`;
+  $('g-next').textContent = p.next
+    ? `Suivant : ${p.next.spm} cps/min · molette ${p.next.knob} dans ${fmtTime(Math.ceil(p.blockRemaining))}`
+    : 'Dernier bloc';
+  [...$('g-band').querySelectorAll('.blk')].forEach((el, i) => {
+    el.classList.toggle('done', i < p.index);
+    el.classList.toggle('now', i === p.index);
+  });
+  $('g-band').querySelector('.cursor').style.left = `${(100 * Math.min(t, p.total)) / p.total}%`;
+  const running = session?.state === 'running';
+  $('v-spm').className = 'value' + (running && spm > 0 ? (Math.abs(spm - p.block.spm) <= 2 ? ' in' : ' out') : '');
+}
+
+function renderVoiceButton() {
+  $('btn-voice').hidden = !voice.available;
+  $('btn-voice').textContent = voice.enabled ? '🔊' : '🔇';
+}
+
+$('btn-voice').addEventListener('click', () => {
+  voice.setEnabled(!voice.enabled);
+  renderVoiceButton();
+  if (voice.enabled) voice.speak('Voix activée', { urgent: true });
+});
 
 function setStatus(text) {
   const el = $('ble-status');
@@ -122,7 +203,14 @@ conn.onData = (data) => {
 function startTimer() {
   clearInterval(timer);
   timer = setInterval(() => {
-    session.tick(Date.now());
+    const now = Date.now();
+    session.tick(now);
+    if (guided && session.state === 'running') {
+      const t = session.activeSeconds;
+      const fresh = session.lastDataAt != null && now - session.lastDataAt < 5000;
+      guided.coach.update(t, fresh ? session.current.strokeRate : null);
+      if (positionAt(guided.workout, t).done) { finishSession(now); return; }
+    }
     save();
     render();
   }, 1000);
@@ -146,6 +234,12 @@ $('btn-start').addEventListener('click', () => {
   const now = Date.now();
   session.start(now);
   session.update(live, now);   // valeurs actuelles du rameur = point de départ
+  const w = selectedId !== 'libre' ? findWorkout(selectedId) : null;
+  if (w) {
+    startGuided(w, -1);
+    safeStorage(() => localStorage.setItem(PROG_KEY, w.id));
+    guided.coach.update(0, null);   // annonce de départ, dans le geste de l'utilisateur
+  }
   keepAwake();
   startTimer();
   render();
@@ -155,8 +249,10 @@ $('btn-pause').addEventListener('click', () => {
   const now = Date.now();
   if (session.state === 'running') {
     session.pause(now);
+    guided?.coach.pause();
   } else {
     session.resume(now);
+    guided?.coach.resume();
     keepAwake();
   }
   save();
@@ -174,6 +270,7 @@ function finishSession(now) {
   save();
   releaseAwake();
   conn.disconnect();
+  guided = null;
   showSummary();
 }
 
@@ -198,6 +295,11 @@ function offerResume(saved) {
     }
     session = saved;
     $('resume-box').hidden = true;
+    const w = findWorkout(safeStorage(() => localStorage.getItem(PROG_KEY)));
+    if (w) {
+      startGuided(w, saved.activeSeconds);
+      guided.coach.update(saved.activeSeconds, null);
+    }
     startTimer();
     show('screen-live');
     render();
@@ -284,6 +386,7 @@ $('btn-new').addEventListener('click', () => {
   clearSaved();
   session = null;
   live = {};
+  guided = null;
   $('tile-hr').hidden = true;
   show('screen-connect');
 });
@@ -356,6 +459,8 @@ async function handleOAuthReturn() {
 // ---------- démarrage ----------
 
 async function init() {
+  renderPicker();
+  renderVoiceButton();
   if (/SamsungBrowser/i.test(navigator.userAgent)) {
     $('no-bluetooth').innerHTML = 'Tu utilises <strong>Samsung Internet</strong>, qui ne trouve pas bien les appareils '
       + 'Bluetooth. Ouvre cette page dans <strong>Chrome</strong> (et ajoute-la à l\'écran d\'accueil depuis Chrome).';

@@ -23,6 +23,16 @@ reprise au prochain lancement.
 Si le rameur n'apparaît pas dans la liste, utilise **Diagnostic Bluetooth** et envoie le
 résultat : il indique ce que le rameur expose.
 
+## Séances guidées
+
+Après la connexion, choisis une séance (cardio, endurance, musculation) ou « Séance libre ».
+La bande de blocs montre la cadence cible de chaque bloc et la position de la molette (m1 à m10) ;
+une voix annonce les blocs, prévient 10 s avant de tourner la molette et t'encourage.
+Le bouton 🔊 en haut coupe ou remet la voix. La séance se termine seule à la fin du programme.
+
+Ajouter une séance : un objet de plus dans `WORKOUTS` (`js/workouts.js`) — nom, famille, niveau,
+description et blocs `{ seconds, spm, knob }`. `npm test` vérifie qu'elle est valide.
+
 ## Installer sur la tablette
 
 Ouvre la page dans **Chrome** (pas Samsung Internet) → menu ⋮ → **Ajouter à l'écran d'accueil**. L'appli s'ouvre
