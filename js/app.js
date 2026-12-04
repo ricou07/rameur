@@ -7,7 +7,7 @@ import { authorizeUrl, exchangeCode, uploadTcx, isConfigured, isConnected } from
 
 const SAVE_KEY = 'seance_en_cours';
 const AIDE_LISTE_VIDE = `Aucun appareil choisi. Si la liste était vide, vérifie :
-• la localisation (GPS) de la tablette est activée ;
+• la localisation (GPS) de l'appareil est activée ;
 • Chrome a l'autorisation « Appareils à proximité » et « Position »
   (Paramètres Android → Applications → Chrome → Autorisations) ;
 • le rameur n'est pas déjà connecté à l'appli Merach, Kinomap ou un téléphone ;
@@ -337,6 +337,11 @@ async function handleOAuthReturn() {
 // ---------- démarrage ----------
 
 async function init() {
+  if (/SamsungBrowser/i.test(navigator.userAgent)) {
+    $('no-bluetooth').innerHTML = 'Tu utilises <strong>Samsung Internet</strong>, qui ne trouve pas bien les appareils '
+      + 'Bluetooth. Ouvre cette page dans <strong>Chrome</strong> (et ajoute-la à l\'écran d\'accueil depuis Chrome).';
+    $('no-bluetooth').hidden = false;
+  }
   if (!bluetoothAvailable()) {
     $('no-bluetooth').hidden = false;
     $('btn-connect').disabled = true;
