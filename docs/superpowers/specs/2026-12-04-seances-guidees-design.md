@@ -19,6 +19,13 @@ résumé puis envoi Strava.
 - La résistance se règle par une **molette de 1 à 10** sur le rameur : l'appli ne la lit pas et ne la
   commande pas, la voix dit la position à mettre (« molette sur 7 »).
 
+- **Ajouter des séances facilement plus tard** (demande de l'utilisateur) : Claude lui en écrira
+  d'autres, plus courtes ou plus longues, plus faciles ou plus dures. Une séance = une entrée de données
+  dans `js/workouts.js`, sans toucher au reste du code. Aucune limite de durée ni de nombre de blocs
+  dans le code. Chaque séance porte un **niveau** (facile / moyen / dur), affiché sur sa carte, et la
+  liste est groupée par famille puis triée par niveau et durée. Un test vérifie que chaque séance de la
+  liste est valide (blocs non vides, cadence 10–50, molette 1–10, durées > 0, famille et niveau connus).
+
 ## Non-objectifs
 
 - Pas d'éditeur de séances (approche B, à faire plus tard si besoin).
@@ -44,14 +51,14 @@ résumé puis envoi Strava.
 Un bloc = durée, cadence cible (cps/min), molette (1–10), libellé court.
 Échauffement et retour au calme inclus dans chaque séance.
 
-| Séance | Famille | Durée | Contenu |
-|---|---|---|---|
-| Pyramide de cadence | Cardio | 25 min | échauffement 4' 22 m4 ; 2' 25 / 1'30 30 / 2' 25 / 1'30 30 / 2' 25 / 1'30 35 / 2' 25 / 1'30 35 (tout en m5) ; 3' 30 m5 ; retour au calme 4' 20 m3 |
-| Fractionné minute | Cardio | 24 min | échauffement 5' 22 m4 ; 8 × (1' 32 m6 + 1' 22 m4) ; retour au calme 3' 20 m3 |
-| Long régulier | Endurance | 30 min | 5' 22 m4 ; 20' 24 m5 ; 5' 20 m3 |
-| Paliers d'endurance | Endurance | 26 min | 4' 22 m4 ; 3 × (5' 24 m5 + 1' 27 m5) ; 4' 20 m3 |
-| Force lente | Musculation | 26 min | 5' 22 m4 ; 6 × (2' 20 m9 + 1' 24 m4) ; 3' 20 m3 |
-| Pyramide de résistance | Musculation | 29 min | 4' 22 m4 ; blocs de 2' à 20 cps/min, molette 5-6-7-8-9-10-9-8-7, séparés de 30" 22 m4 ; retour au calme 3' 20 m3 |
+| Séance | Famille | Niveau | Durée | Contenu |
+|---|---|---|---|---|
+| Pyramide de cadence | Cardio | moyen | 25 min | échauffement 4' 22 m4 ; 2' 25 / 1'30 30 / 2' 25 / 1'30 30 / 2' 25 / 1'30 35 / 2' 25 / 1'30 35 (tout en m5) ; 3' 30 m5 ; retour au calme 4' 20 m3 |
+| Fractionné minute | Cardio | dur | 24 min | échauffement 5' 22 m4 ; 8 × (1' 32 m6 + 1' 22 m4) ; retour au calme 3' 20 m3 |
+| Long régulier | Endurance | facile | 30 min | 5' 22 m4 ; 20' 24 m5 ; 5' 20 m3 |
+| Paliers d'endurance | Endurance | moyen | 26 min | 4' 22 m4 ; 3 × (5' 24 m5 + 1' 27 m5) ; 4' 20 m3 |
+| Force lente | Musculation | moyen | 26 min | 5' 22 m4 ; 6 × (2' 20 m9 + 1' 24 m4) ; 3' 20 m3 |
+| Pyramide de résistance | Musculation | dur | 29 min | 4' 22 m4 ; blocs de 2' à 20 cps/min, molette 5-6-7-8-9-10-9-8-7, séparés de 30" 22 m4 ; retour au calme 3' 20 m3 |
 
 ## Écran guidé
 
@@ -74,7 +81,7 @@ Bloc 3/9 · 30 cps/min · molette 6        Suivant : 25 cps/min · molette 4 dan
 
 ## Choix de la séance
 
-Après connexion, l'écran de séance au repos montre la liste des séances par famille (nom, durée, une
+Après connexion, l'écran de séance au repos montre la liste des séances par famille (nom, niveau, durée, une
 ligne de description, mini-bande de blocs) et une carte « Séance libre ». Toucher une carte la
 sélectionne ; « Démarrer » lance la séance choisie.
 
