@@ -6,7 +6,15 @@ import { parseRowerData } from './ftms.js';
 const FTMS = 0x1826;
 const ROWER_DATA = 0x2ad1;
 const CONTROL_POINT = 0x2ad9;
-const DIAG_SERVICES = [0x1826, 0x180d, 0x180a, 0x1816, 0x1818, 0x180f];
+// Web Bluetooth ne montre que les services listés ici : standards fitness + propriétaires
+// courants des rameurs (FFF0/FFE0… , UART Nordic).
+const DIAG_SERVICES = [
+  0x1826, 0x180d, 0x180a, 0x1816, 0x1818, 0x180f, 0x1800, 0x1801,
+  0xfff0, 0xffe0, 0xffb0, 0xffc0, 0xfee7, 0xfd00, 0xae00, 0xff00,
+  '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
+];
+// Le rameur n'annonce pas toujours FTMS : on l'accepte aussi par son nom.
+const NAME_PREFIXES = ['MERACH', 'Merach', 'merach', 'MR', 'Mr'];
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -32,18 +40,32 @@ export class RowerConnection {
 
   async connect() {
     this.device = await navigator.bluetooth.requestDevice({
-      filters: [{ services: [FTMS] }],
-      optionalServices: [FTMS, 0x180d, 0x180a],
+      filters: [{ services: [FTMS] }, ...NAME_PREFIXES.map((namePrefix) => ({ namePrefix }))],
+      optionalServices: DIAG_SERVICES,
     });
     this.device.addEventListener('gattserverdisconnected', this._onDisconnect);
+    try {
+      await this._subscribe();
+    } catch (e) {
+      this.device.removeEventListener('gattserverdisconnected', this._onDisconnect);
+      throw e;
+    }
     this.wanted = true;
-    await this._subscribe();
     this.onStatus('connecté');
   }
 
   async _subscribe() {
     const server = await this.device.gatt.connect();
-    const service = await server.getPrimaryService(FTMS);
+    let service;
+    try {
+      service = await server.getPrimaryService(FTMS);
+    } catch {
+      server.disconnect?.();
+      const e = new Error(`« ${this.name} » n'utilise pas le Bluetooth standard des appareils de fitness (FTMS). `
+        + 'Touche « Diagnostic Bluetooth », choisis le rameur et envoie le résultat pour adapter l\'appli.');
+      e.name = 'NotFtmsError';
+      throw e;
+    }
     // Certains rameurs n'envoient leurs données qu'après une demande de contrôle + démarrage.
     try {
       const cp = await service.getCharacteristic(CONTROL_POINT);
@@ -102,7 +124,14 @@ export async function diagnose() {
   try {
     for (const s of await server.getPrimaryServices()) {
       const chars = await s.getCharacteristics().catch(() => []);
-      out.push({ service: s.uuid, characteristics: chars.map((c) => c.uuid) });
+      out.push({
+        service: s.uuid,
+        characteristics: chars.map((c) => {
+          const p = c.properties || {};
+          const props = ['read', 'write', 'writeWithoutResponse', 'notify', 'indicate'].filter((k) => p[k]);
+          return `${c.uuid} [${props.join(', ')}]`;
+        }),
+      });
     }
   } finally {
     server.disconnect();

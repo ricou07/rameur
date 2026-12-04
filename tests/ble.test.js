@@ -48,3 +48,28 @@ test('reconnect() relance manuellement la connexion au même appareil', async ()
   assert.equal(c.wanted, true);
   assert.equal(statuses.at(-1), 'connecté');
 });
+
+test('appareil sans FTMS : message clair qui renvoie au diagnostic', async () => {
+  const c = new RowerConnection();
+  c.device = {
+    gatt: {
+      connect: async () => ({ getPrimaryService: async () => { throw new DOMException('No Services matching UUID', 'NotFoundError'); } }),
+      disconnect() {},
+    },
+  };
+  await assert.rejects(c._subscribe(), (e) => e.name === 'NotFtmsError' && /Diagnostic/.test(e.message));
+});
+
+test('la recherche accepte FTMS ou un nom Merach', async () => {
+  let options;
+  globalThis.navigator ??= {};
+  const saved = globalThis.navigator.bluetooth;
+  Object.defineProperty(globalThis.navigator, 'bluetooth', { value: { requestDevice: async (o) => { options = o; throw new DOMException('annulé', 'NotFoundError'); } }, configurable: true });
+  const c = new RowerConnection();
+  await assert.rejects(c.connect());
+  Object.defineProperty(globalThis.navigator, 'bluetooth', { value: saved, configurable: true });
+  assert.deepEqual(options.filters[0], { services: [0x1826] });
+  const prefixes = options.filters.map((f) => f.namePrefix).filter(Boolean);
+  assert.ok(prefixes.includes('MERACH') && prefixes.includes('Merach') && prefixes.includes('MR'));
+  assert.ok(options.optionalServices.includes(0xfff0));
+});

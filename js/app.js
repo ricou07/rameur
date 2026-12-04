@@ -11,7 +11,8 @@ const AIDE_LISTE_VIDE = `Aucun appareil choisi. Si la liste était vide, vérifi
 • Chrome a l'autorisation « Appareils à proximité » et « Position »
   (Paramètres Android → Applications → Chrome → Autorisations) ;
 • le rameur n'est pas déjà connecté à l'appli Merach, Kinomap ou un téléphone ;
-• la console du rameur est allumée (donne quelques coups juste avant).`;
+• la console du rameur est allumée (donne quelques coups juste avant).
+Toujours rien ? Touche « Diagnostic Bluetooth » : il montre TOUS les appareils proches.`;
 const $ = (id) => document.getElementById(id);
 
 const conn = new RowerConnection();
