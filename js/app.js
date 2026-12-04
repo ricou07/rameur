@@ -222,10 +222,20 @@ function showSummary() {
   $('s-energy').textContent = `${Math.round(s.energy)} kcal`;
   $('s-hr-row').hidden = s.maxHeartRate === 0;
   $('s-hr').textContent = `${s.maxHeartRate} bpm`;
-  $('strava-msg').textContent = isConnected(localStorage) ? ''
-    : 'Strava n\'est pas encore connecté : va dans ⚙ Réglages, ou télécharge le fichier.';
-  $('btn-strava').disabled = !isConnected(localStorage) || session.samples.length === 0;
+  const direct = isConnected(localStorage);
+  $('name-field').hidden = !direct;            // en import manuel, le nom se saisit sur Strava
+  $('strava-msg').textContent = '';
+  $('btn-strava').disabled = session.samples.length === 0;
   show('screen-summary');
+}
+
+function downloadTcx() {
+  const url = URL.createObjectURL(new Blob([buildTcx(session)], { type: 'application/xml' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: fileName() });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function fileName() {
@@ -234,18 +244,26 @@ function fileName() {
   return `aviron-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.tcx`;
 }
 
-$('btn-download').addEventListener('click', () => {
-  const url = URL.createObjectURL(new Blob([buildTcx(session)], { type: 'application/xml' }));
-  const a = Object.assign(document.createElement('a'), { href: url, download: fileName() });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-});
+$('btn-download').addEventListener('click', downloadTcx);
+
+const STRAVA_UPLOAD = 'https://www.strava.com/upload/select';
 
 $('btn-strava').addEventListener('click', async () => {
   const btn = $('btn-strava');
   const msg = $('strava-msg');
+  if (!isConnected(localStorage)) {
+    // Import manuel gratuit : fichier téléchargé + page d'import Strava ouverte.
+    downloadTcx();
+    window.open(STRAVA_UPLOAD, '_blank', 'noopener');
+    msg.innerHTML = `Fichier <strong>${fileName()}</strong> téléchargé. Sur la page Strava qui vient de s'ouvrir :
+      <ol>
+        <li>« Choisir des fichiers » → dossier <strong>Téléchargements</strong> → ce fichier ;</li>
+        <li>type d'activité : <strong>Aviron</strong>, puis « Enregistrer et afficher ».</li>
+      </ol>
+      Sur téléphone, si la page d'import ne s'affiche pas : menu ⋮ de Chrome → <strong>Version ordinateur</strong>.
+      <a href="${STRAVA_UPLOAD}" target="_blank" rel="noopener">Rouvrir la page d'import</a>`;
+    return;
+  }
   btn.disabled = true;
   msg.textContent = 'Envoi en cours…';
   try {
@@ -284,6 +302,7 @@ function renderSettings() {
   $('strava-state').textContent = ok ? 'Strava connecté' : 'Strava non connecté';
   $('strava-state').className = 'pill ' + (ok ? 'ok' : '');
   $('btn-strava-forget').disabled = !ok;
+  if (ok) $('direct-box').open = true;
 }
 
 $('btn-settings').addEventListener('click', () => {

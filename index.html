@@ -71,20 +71,24 @@
       <div><dt>Calories</dt><dd id="s-energy"></dd></div>
       <div id="s-hr-row"><dt>FC max</dt><dd id="s-hr"></dd></div>
     </dl>
-    <label class="field">Nom de l'activité
+    <label id="name-field" class="field">Nom de l'activité
       <input id="activity-name" type="text" value="Aviron – Merach MR-R11">
     </label>
     <div class="row">
       <button id="btn-strava" class="strava big">Envoyer sur Strava</button>
-      <button id="btn-download" class="big">Télécharger le fichier</button>
     </div>
-    <p id="strava-msg" class="hint"></p>
+    <div id="strava-msg" class="hint"></div>
+    <button id="btn-download" class="link">Télécharger seulement le fichier</button>
     <button id="btn-new" class="link">Nouvelle séance</button>
   </section>
 
   <!-- Réglages -->
   <section id="screen-settings" class="screen" hidden>
     <h2>Strava</h2>
+    <p class="hint">Par défaut, « Envoyer sur Strava » télécharge le fichier de la séance et ouvre la page
+      d'import de Strava : c'est gratuit.</p>
+    <details id="direct-box" class="card">
+      <summary>Envoi direct sans import manuel (abonnement Strava requis)</summary>
     <p id="strava-state" class="pill"></p>
     <details class="card">
       <summary>Comment obtenir ces deux codes (une seule fois)</summary>
@@ -102,6 +106,7 @@
       <button id="btn-strava-connect" class="strava">Connecter Strava</button>
       <button id="btn-strava-forget">Déconnecter</button>
     </div>
+    </details>
     <button id="btn-back" class="link">← Retour</button>
   </section>
 </body>

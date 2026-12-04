@@ -59,7 +59,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button.danger { background: var(--danger); border-color: var(--danger); color: #2a0000; font-weight: 600; }
 button.strava { background: var(--strava); border-color: var(--strava); color: #fff; font-weight: 600; }
 button.big { font-size: 1.3rem; padding: 18px 28px; }
-button.link { background: none; border: none; color: var(--accent); padding: 8px 0; }
+button.link { display: block; background: none; border: none; color: var(--accent); padding: 8px 0; }
 button.icon { font-size: 1.4rem; padding: 4px 10px; }
 
 #btn-connect { width: 100%; margin: 24px 0 8px; }

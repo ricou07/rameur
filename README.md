@@ -12,8 +12,10 @@ Fonctionne dans **Chrome sur Android** et **Chrome / Edge sur Windows**. Pas sur
 1. Allume le rameur et donne quelques coups pour le réveiller.
 2. Ouvre la page, touche **Connecter le rameur** et choisis-le dans la liste.
 3. **Démarrer**, rame, **Pause** si besoin, puis **Terminer**.
-4. Sur le résumé : **Envoyer sur Strava** (ou **Télécharger le fichier** et dépose-le sur
-   <https://www.strava.com/upload/select>).
+4. Sur le résumé : **Envoyer sur Strava**. Le fichier de la séance est téléchargé et la page
+   d'import de Strava s'ouvre : « Choisir des fichiers » → dossier Téléchargements → le fichier,
+   type d'activité **Aviron**, puis « Enregistrer et afficher ». Gratuit, sans abonnement.
+   Sur téléphone, si la page d'import ne s'affiche pas : menu ⋮ de Chrome → Version ordinateur.
 
 La séance est sauvegardée chaque seconde : si la page se ferme, elle est proposée à la
 reprise au prochain lancement.
@@ -23,10 +25,14 @@ résultat : il indique ce que le rameur expose.
 
 ## Installer sur la tablette
 
-Ouvre la page dans Chrome → menu ⋮ → **Ajouter à l'écran d'accueil**. L'appli s'ouvre
+Ouvre la page dans **Chrome** (pas Samsung Internet) → menu ⋮ → **Ajouter à l'écran d'accueil**. L'appli s'ouvre
 ensuite en plein écran comme une appli normale.
 
-## Connecter Strava (une fois par appareil)
+## Envoi direct sur Strava (option, abonnement Strava requis)
+
+Depuis juin 2026, Strava réserve la création d'une application API aux abonnés.
+Sans abonnement, l'import manuel ci-dessus suffit.
+
 
 1. Va sur <https://www.strava.com/settings/api> et crée une application :
    - nom : libre (ex. « Mon rameur ») ; catégorie : Training ;
