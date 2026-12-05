@@ -48,3 +48,29 @@ function timeline(w) {
 export function eventsBetween(w, t0, t1) {
   return timeline(w).filter((e) => e.at > t0 && e.at <= t1);
 }
+
+// ---------- affichage de la bande ----------
+
+export const TOLERANCE = 2; // coups/min : dans la cible si |cadence - cible| ≤ 2
+
+// Nombre de blocs décalés vers la gauche : le bloc en cours reste en 2e position
+// (le précédent reste visible avec sa courbe), sans laisser de vide à droite en fin de séance.
+export function bandShift(index, count, visible) {
+  return Math.max(0, Math.min(index - 1, count - visible));
+}
+
+// Hauteur en % de la bande pour une cadence (0 → 0 %, 42 coups/min et plus → 100 %).
+export function heightPct(spm) {
+  return Math.min(Math.max(spm, 0) / 42, 1) * 100;
+}
+
+// Courbe de cadence d'un bloc en barres d'une seconde, dans un repère x = secondes, y = 0..100.
+export function cadencePaths(samples, target) {
+  const ok = [];
+  const ko = [];
+  for (const s of samples) {
+    const y = +(100 - heightPct(s.spm)).toFixed(2);
+    (Math.abs(s.spm - target) <= TOLERANCE ? ok : ko).push(`M${+s.x.toFixed(2)} 100V${y}h1V100Z`);
+  }
+  return { ok: ok.join(' '), ko: ko.join(' ') };
+}

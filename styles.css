@@ -143,15 +143,49 @@ code { background: var(--card); padding: 2px 6px; border-radius: 6px; }
 .g-head .label { color: var(--muted); }
 .g-info { flex: 1; font-size: 1.2rem; }
 #g-now { font-weight: 600; font-size: 1.4rem; }
-.band { position: relative; display: flex; align-items: flex-end; gap: 4px; height: clamp(140px, 30vh, 260px); margin-bottom: 16px; }
-.band .blk { flex: 1 1 0; min-width: 0; background: #2c2f36; border-radius: 10px 10px 0 0; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; color: var(--text); font-size: .95rem; overflow: hidden; white-space: nowrap; }
-.band .blk small { color: var(--muted); font-size: .75rem; }
-.band .blk.done { opacity: .4; }
-.band .blk.now { background: #3c4658; box-shadow: 0 0 0 2px var(--accent) inset; }
-.band .cursor { position: absolute; top: 0; bottom: 0; width: 4px; border-radius: 2px; transform: translateX(-2px);
-  background: linear-gradient(#ff2d55, #6aa8ff); }
+.band { --visible: 3; position: relative; overflow: hidden; height: clamp(200px, 42vh, 340px); margin-bottom: 16px; }
+@media (min-width: 1000px) { .band { --visible: 5; } }
+.track { display: flex; height: 100%; transition: transform .7s ease; }
+.col { position: relative; flex: 1 1 0; min-width: 0; height: 100%; }
+.col .shape, .col svg, .col .lbl { position: absolute; left: 3px; right: 3px; bottom: 0; }
+.col .shape { background: #2c2f36; border-radius: 12px 12px 0 0; }
+.col svg { width: calc(100% - 6px); height: 100%; }
+.col path.ok { fill: #3ddc84; opacity: .85; }
+.col path.ko { fill: #ff4d4d; opacity: .85; }
+.col .lbl { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 90px; text-shadow: 0 1px 3px #000; pointer-events: none; }
+.col .big { font-size: clamp(2rem, 9vw, 3.6rem); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.col .big:empty { display: none; }
+.col .spm { font-size: 1.1rem; font-weight: 600; }
+.col small { color: var(--muted); }
+.col.done .shape { opacity: .45; }
+.col.now .shape { background: #3c4658; box-shadow: 0 0 0 2px var(--accent) inset; }
+.col .cursor { display: none; position: absolute; bottom: 0; width: 6px; transform: translateX(-3px);
+  border-radius: 3px; background: #ff2d55; transition: height .4s ease; }
+.col.now .cursor { display: block; }
+.col .cursor.ok { background: #3ddc84; }
 #screen-live.guided .tile .value { font-size: clamp(1.8rem, 5vw, 3rem); }
 #screen-live.guided .tiles { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 .value.in { color: #6be38f; }
 .value.out { color: #ffad42; }
+
+/* Téléphone couché : tout doit tenir sans défiler. */
+@media (max-height: 500px) {
+  header { padding: 6px 12px; }
+  .screen { padding: 8px 12px; }
+  .g-head { gap: 16px; margin-bottom: 6px; }
+  .g-left { font-size: 2.4rem; }
+  #g-now { font-size: 1.1rem; }
+  .g-info { font-size: 1rem; }
+  .band { height: 35vh; margin-bottom: 6px; }
+  .col .lbl { min-height: 0; gap: 0; }
+  .col .big { font-size: 2.1rem; }
+  .col .spm { font-size: .95rem; }
+  .col small { font-size: .75rem; }
+  #screen-live.guided .tiles { grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  #screen-live.guided .tile { padding: 6px 8px; border-radius: 10px; }
+  #screen-live.guided .tile .label { font-size: .75rem; }
+  #screen-live.guided .tile .value { font-size: 1.6rem; }
+  #screen-live.guided .controls { margin-top: 8px; }
+  #screen-live.guided .controls button.big { padding: 10px; font-size: 1.1rem; }
+}

@@ -5,7 +5,7 @@ import { Session } from './session.js';
 import { buildTcx } from './tcx.js';
 import { authorizeUrl, exchangeCode, uploadTcx, isConfigured, isConnected } from './strava.js';
 import { listByFamily, findWorkout, workoutSeconds, LEVELS } from './workouts.js';
-import { positionAt } from './guide.js';
+import { positionAt, bandShift, heightPct, cadencePaths, TOLERANCE } from './guide.js';
 import { Coach } from './coach.js';
 import { createVoice } from './voice.js';
 
@@ -142,27 +142,64 @@ $('picker-list').addEventListener('click', (e) => {
 });
 
 function startGuided(workout, startAt) {
-  guided = { workout, coach: new Coach(workout, { speak: voice.speak, startAt }) };
-  $('g-band').innerHTML = workout.blocks.map((b) => `<div class="blk" style="flex-grow:${b.seconds};height:${barHeight(b.spm)}%">`
-    + `${b.spm}<small>m${b.knob}</small></div>`).join('') + '<div class="cursor"></div>';
+  guided = {
+    workout,
+    coach: new Coach(workout, { speak: voice.speak, startAt }),
+    history: workout.blocks.map(() => []),   // cadence seconde par seconde, par bloc
+  };
+  $('g-band').innerHTML = '<div class="track">' + workout.blocks.map((b) => {
+    const h = heightPct(b.spm);
+    return `<div class="col"><div class="shape" style="height:${h}%"></div>`
+      + `<svg viewBox="0 0 ${b.seconds} 100" preserveAspectRatio="none"><path class="ok"/><path class="ko"/></svg>`
+      + `<div class="lbl" style="height:${h}%"><span class="big"></span><span class="spm">${b.spm} cps/min</span>`
+      + `<small>molette ${b.knob}</small></div><div class="cursor"></div></div>`;
+  }).join('') + '</div>';
+  const track = $('g-band').firstChild;
+  track.style.width = `${(100 * workout.blocks.length) / visibleBlocks()}%`;
+}
+
+function visibleBlocks() {
+  return parseInt(getComputedStyle($('g-band')).getPropertyValue('--visible'), 10) || 3;
+}
+
+// Enregistre la cadence de la seconde écoulée dans le bloc en cours (appelé par le chrono).
+function recordCadence(t, spm) {
+  const p = positionAt(guided.workout, t);
+  if (p.done || spm == null) return;
+  guided.history[p.index].push({ x: p.blockElapsed, spm });
 }
 
 function renderGuide(spm) {
-  const { workout } = guided;
+  const { workout, history } = guided;
   const t = session ? session.activeSeconds : 0;
   const p = positionAt(workout, t);
+  const n = workout.blocks.length;
   $('g-left').textContent = fmtTime(Math.ceil(p.totalRemaining));
-  $('g-now').textContent = `Bloc ${p.index + 1}/${workout.blocks.length} · ${p.block.spm} cps/min · molette ${p.block.knob}`;
-  $('g-next').textContent = p.next
-    ? `Suivant : ${p.next.spm} cps/min · molette ${p.next.knob} dans ${fmtTime(Math.ceil(p.blockRemaining))}`
-    : 'Dernier bloc';
-  [...$('g-band').querySelectorAll('.blk')].forEach((el, i) => {
-    el.classList.toggle('done', i < p.index);
-    el.classList.toggle('now', i === p.index);
-  });
-  $('g-band').querySelector('.cursor').style.left = `${(100 * Math.min(t, p.total)) / p.total}%`;
+  $('g-now').textContent = `Bloc ${p.index + 1}/${n} · ${p.block.spm} cps/min · molette ${p.block.knob}`;
+  $('g-next').textContent = p.next ? `Suivant : ${p.next.spm} cps/min · molette ${p.next.knob}` : 'Dernier bloc';
+  const track = $('g-band').firstChild;
+  const visible = visibleBlocks();
+  track.style.width = `${(100 * n) / visible}%`;
+  track.style.transform = `translateX(${(-100 * bandShift(p.index, n, visible)) / n}%)`;
   const running = session?.state === 'running';
-  $('v-spm').className = 'value' + (running && spm > 0 ? (Math.abs(spm - p.block.spm) <= 2 ? ' in' : ' out') : '');
+  const inTarget = Math.abs(spm - p.block.spm) <= TOLERANCE;
+  [...track.children].forEach((col, i) => {
+    col.classList.toggle('done', i < p.index);
+    col.classList.toggle('now', i === p.index);
+    col.querySelector('.big').textContent = i === p.index ? fmtTime(Math.ceil(p.blockRemaining)) : '';
+    if (i === p.index || i === p.index - 1) {
+      const { ok, ko } = cadencePaths(history[i], workout.blocks[i].spm);
+      col.querySelector('.ok').setAttribute('d', ok);
+      col.querySelector('.ko').setAttribute('d', ko);
+    }
+    if (i === p.index) {
+      const cur = col.querySelector('.cursor');
+      cur.style.left = `calc(3px + (100% - 6px) * ${p.blockElapsed / p.block.seconds})`;
+      cur.style.height = `${heightPct(spm)}%`;
+      cur.className = 'cursor' + (inTarget ? ' ok' : '');
+    }
+  });
+  $('v-spm').className = 'value' + (running && spm > 0 ? (inTarget ? ' in' : ' out') : '');
 }
 
 function renderVoiceButton() {
@@ -209,6 +246,7 @@ function startTimer() {
       const t = session.activeSeconds;
       const fresh = session.lastDataAt != null && now - session.lastDataAt < 5000;
       guided.coach.update(t, fresh ? session.current.strokeRate : null);
+      recordCadence(t, fresh ? session.current.strokeRate : null);
       if (positionAt(guided.workout, t).done) { finishSession(now); return; }
     }
     save();

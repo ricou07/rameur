@@ -41,3 +41,26 @@ test('pas de « soon » après un bloc de moins de 20 s, dernière minute si tot
   assert.ok(t.includes('lastMinute@135'));
   assert.ok(!types(eventsBetween(w, -1, 1000)).some((x) => x.startsWith('lastMinute')));
 });
+
+import { bandShift, heightPct, cadencePaths } from '../js/guide.js';
+
+test('bandShift : le bloc en cours reste en 2e position, sans vide à droite', () => {
+  assert.equal(bandShift(0, 18, 5), 0);
+  assert.equal(bandShift(1, 18, 5), 0);
+  assert.equal(bandShift(2, 18, 5), 1);
+  assert.equal(bandShift(10, 18, 5), 9);
+  assert.equal(bandShift(17, 18, 5), 13);
+  assert.equal(bandShift(2, 3, 5), 0);
+});
+
+test('heightPct : proportionnel à la cadence, borné à 100', () => {
+  assert.equal(heightPct(0), 0);
+  assert.equal(heightPct(21), 50);
+  assert.equal(heightPct(60), 100);
+});
+
+test('cadencePaths : vert dans la cible (± 2), rouge en dehors', () => {
+  const { ok, ko } = cadencePaths([{ x: 0, spm: 30 }, { x: 1, spm: 32 }, { x: 2, spm: 21 }], 30);
+  assert.equal(ok, 'M0 100V28.57h1V100Z M1 100V23.81h1V100Z');
+  assert.equal(ko, 'M2 100V50h1V100Z');
+});
