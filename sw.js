@@ -1,8 +1,8 @@
 // Cache des fichiers de l'appli : réseau d'abord, cache en secours (hors ligne).
-const CACHE = 'rameur-v3';
+const CACHE = 'rameur-v4';
 const FILES = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'icon.svg',
   'js/app.js', 'js/ble.js', 'js/ftms.js', 'js/session.js', 'js/strava.js', 'js/tcx.js',
-  'js/workouts.js', 'js/guide.js', 'js/coach.js', 'js/voice.js'];
+  'js/workouts.js', 'js/guide.js', 'js/coach.js', 'js/voice.js', 'js/metronome.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

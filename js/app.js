@@ -8,6 +8,7 @@ import { listByFamily, findWorkout, workoutSeconds, LEVELS } from './workouts.js
 import { positionAt, bandShift, heightPct, cadencePaths, TOLERANCE } from './guide.js';
 import { Coach } from './coach.js';
 import { createVoice } from './voice.js';
+import { createMetronome } from './metronome.js';
 
 const SAVE_KEY = 'seance_en_cours';
 const PROG_KEY = 'seance_programme';
@@ -29,6 +30,14 @@ let previousScreen = 'screen-connect';
 let selectedId = 'libre'; // séance choisie dans la liste
 let guided = null;        // { workout, coach } pendant une séance guidée
 const voice = createVoice(localStorage);
+const metro = createMetronome(localStorage);
+
+// Cadence cible du moment pour le métronome (null = silence).
+function targetSpm() {
+  if (!guided || session?.state !== 'running') return null;
+  const p = positionAt(guided.workout, session.activeSeconds);
+  return p.done ? null : p.block.spm;
+}
 
 // ---------- utilitaires ----------
 
@@ -205,7 +214,16 @@ function renderGuide(spm) {
 function renderVoiceButton() {
   $('btn-voice').hidden = !voice.available;
   $('btn-voice').textContent = voice.enabled ? '🔊' : '🔇';
+  $('btn-metro').hidden = !metro.available;
+  $('btn-metro').classList.toggle('off', !metro.enabled);
+  $('btn-metro').setAttribute('aria-pressed', String(metro.enabled));
 }
+
+$('btn-metro').addEventListener('click', () => {
+  metro.setEnabled(!metro.enabled);
+  renderVoiceButton();
+  if (metro.enabled && guided && session?.state === 'running') metro.start(targetSpm);
+});
 
 $('btn-voice').addEventListener('click', () => {
   voice.setEnabled(!voice.enabled);
@@ -277,6 +295,7 @@ $('btn-start').addEventListener('click', () => {
     startGuided(w, -1);
     safeStorage(() => localStorage.setItem(PROG_KEY, w.id));
     guided.coach.update(0, null);   // annonce de départ, dans le geste de l'utilisateur
+    metro.start(targetSpm);
   }
   keepAwake();
   startTimer();
@@ -288,9 +307,11 @@ $('btn-pause').addEventListener('click', () => {
   if (session.state === 'running') {
     session.pause(now);
     guided?.coach.pause();
+    metro.stop();
   } else {
     session.resume(now);
     guided?.coach.resume();
+    if (guided) metro.start(targetSpm);
     keepAwake();
   }
   save();
@@ -308,6 +329,7 @@ function finishSession(now) {
   save();
   releaseAwake();
   conn.disconnect();
+  metro.stop();
   guided = null;
   showSummary();
 }
@@ -337,6 +359,7 @@ function offerResume(saved) {
     if (w) {
       startGuided(w, saved.activeSeconds);
       guided.coach.update(saved.activeSeconds, null);
+      metro.start(targetSpm);
     }
     startTimer();
     show('screen-live');
