@@ -14,6 +14,7 @@
   <header>
     <h1>Rameur</h1>
     <span id="ble-status" class="pill">non connecté</span>
+    <button id="btn-hr" class="icon hr" aria-label="Fréquence cardiaque" title="Montre / cardio">❤</button>
     <button id="btn-metro" class="icon" aria-label="Métronome" title="Métronome">🥁</button>
     <button id="btn-voice" class="icon" aria-label="Voix">🔊</button>
     <button id="btn-settings" class="icon" aria-label="Réglages">⚙</button>
@@ -35,6 +36,17 @@
     <button id="btn-connect" class="primary big">Connecter le rameur</button>
     <p class="hint">Allume le rameur et commence à ramer quelques coups pour le réveiller,
       puis choisis-le dans la liste.</p>
+    <details class="card">
+      <summary>❤ Afficher ton cœur avec la montre Garmin</summary>
+      <ol>
+        <li>Sur l'Epix Pro : maintiens <strong>MENU</strong> → Paramètres → Fréquence cardiaque au poignet →
+          <strong>Diffuser pendant l'activité</strong> → Activé (une seule fois ; le libellé peut varier un peu).</li>
+        <li>Lance l'activité <strong>Aviron en salle</strong> sur la montre.</li>
+        <li>Touche le <strong>❤</strong> en haut de l'écran et choisis ta montre dans la liste.</li>
+      </ol>
+      <p class="hint">La montre enregistre la séance pour Garmin et l'envoie sur Strava : n'utilise alors pas
+        le bouton « Envoyer sur Strava » de l'appli, sinon la séance apparaît deux fois.</p>
+    </details>
     <button id="btn-diagnose" class="link">Diagnostic Bluetooth</button>
     <pre id="diag-out" hidden></pre>
   </section>

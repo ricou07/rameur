@@ -182,7 +182,7 @@ code { background: var(--card); padding: 2px 6px; border-radius: 6px; }
   .col .big { font-size: 2.1rem; }
   .col .spm { font-size: .95rem; }
   .col small { font-size: .75rem; }
-  #screen-live.guided .tiles { grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  #screen-live.guided .tiles { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
   #screen-live.guided .tile { padding: 6px 8px; border-radius: 10px; }
   #screen-live.guided .tile .label { font-size: .75rem; }
   #screen-live.guided .tile .value { font-size: 1.6rem; }
@@ -190,3 +190,5 @@ code { background: var(--card); padding: 2px 6px; border-radius: 6px; }
   #screen-live.guided .controls button.big { padding: 10px; font-size: 1.1rem; }
 }
 button.icon.off { opacity: .35; text-decoration: line-through; }
+button.icon.hr { color: var(--muted); font-variant-numeric: tabular-nums; }
+button.icon.hr.on { color: #ff5c7a; border-color: #5a2030; font-weight: 700; }

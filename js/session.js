@@ -22,6 +22,7 @@ export class Session {
     this.lastNow = null;
     this.lastSecond = null;
     this.lastDataAt = null;
+    this.lastHrAt = null;   // dernière fréquence reçue de la montre (null : pas de montre)
     this.raw = {};          // dernière valeur brute des compteurs du rameur
     this.current = { distance: 0, energy: 0, strokeRate: 0, power: 0, heartRate: 0, pace: 0 };
     this.samples = [];
@@ -65,10 +66,17 @@ export class Session {
       if (step > 0 && step <= MAX_STEP[key] + MAX_RATE[key] * dt) this.current[key] += step;
     }
     for (const key of INSTANT) {
+      if (key === 'heartRate' && this.lastHrAt != null) continue;   // la montre a la priorité
       if (data[key] !== undefined) this.current[key] = data[key];
     }
     this.lastDataAt = now;
     if (this.state === 'running') this.lastNow = now;
+  }
+
+  // Fréquence cardiaque venant d'une montre ou ceinture, séparée des données du rameur.
+  setHeartRate(bpm, now) {
+    this.current.heartRate = bpm;
+    this.lastHrAt = now;
   }
 
   tick(now) {
@@ -77,9 +85,11 @@ export class Session {
     if (second === this.lastSecond) return;
     this.lastSecond = second;
     this.lastNow = now;
+    const watch = this.lastHrAt != null;
     if (this.lastDataAt != null && now - this.lastDataAt > STALE_MS) {
-      for (const key of INSTANT) this.current[key] = 0;
+      for (const key of INSTANT) if (!(watch && key === 'heartRate')) this.current[key] = 0;
     }
+    if (watch && now - this.lastHrAt > STALE_MS) this.current.heartRate = 0;
     this.samples.push({ t: now, ...this.current });
   }
 
@@ -105,8 +115,8 @@ export class Session {
   }
 
   toJSON() {
-    const { state, startedAt, activeMs, resumedAt, lastNow, lastSecond, lastDataAt, raw, current, samples } = this;
-    return { state, startedAt, activeMs, resumedAt, lastNow, lastSecond, lastDataAt, raw, current, samples };
+    const { state, startedAt, activeMs, resumedAt, lastNow, lastSecond, lastDataAt, lastHrAt, raw, current, samples } = this;
+    return { state, startedAt, activeMs, resumedAt, lastNow, lastSecond, lastDataAt, lastHrAt, raw, current, samples };
   }
 
   static fromJSON(obj) {

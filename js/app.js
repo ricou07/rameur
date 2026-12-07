@@ -9,6 +9,7 @@ import { positionAt, bandShift, heightPct, cadencePaths, rampSpm, TOLERANCE } fr
 import { Coach } from './coach.js';
 import { createVoice } from './voice.js';
 import { createMetronome } from './metronome.js';
+import { HeartRateConnection } from './hr.js';
 
 const SAVE_KEY = 'seance_en_cours';
 const PROG_KEY = 'seance_programme';
@@ -22,6 +23,7 @@ Toujours rien ? Touche « Diagnostic Bluetooth » : il montre TOUS les appareils
 const $ = (id) => document.getElementById(id);
 
 const conn = new RowerConnection();
+const hrConn = new HeartRateConnection();
 let session = null;
 let timer = null;
 let wakeLock = null;
@@ -240,6 +242,46 @@ $('btn-voice').addEventListener('click', () => {
   if (voice.enabled) voice.speak('Voix activée', { urgent: true });
 });
 
+// ---------- fréquence cardiaque (montre) ----------
+
+function renderHr() {
+  const btn = $('btn-hr');
+  const bpm = live.heartRate || 0;
+  btn.classList.toggle('on', hrConn.wanted);
+  btn.textContent = hrConn.wanted ? `❤ ${bpm > 0 ? bpm : '…'}` : '❤';
+}
+
+hrConn.onBpm = (bpm) => {
+  live.heartRate = bpm;
+  const now = Date.now();
+  if (session && session.state !== 'finished') session.setHeartRate(bpm, now);
+  renderHr();
+  if (currentScreen() === 'screen-live') render();
+};
+hrConn.onStatus = () => renderHr();
+
+$('btn-hr').addEventListener('click', async () => {
+  if (hrConn.wanted) {
+    if (confirm('Déconnecter la montre ?')) {
+      hrConn.disconnect();
+      live.heartRate = 0;
+      renderHr();
+    }
+    return;
+  }
+  try {
+    await hrConn.connect();
+  } catch (e) {
+    if (e.name === 'NotFoundError') {
+      alert("Aucune montre choisie. Sur la montre, active « Diffuser pendant l'activité » "
+        + '(Fréquence cardiaque au poignet) et lance une activité, puis réessaie.');
+    } else {
+      alert(`Connexion à la montre impossible : ${e.message}`);
+    }
+  }
+  renderHr();
+});
+
 function setStatus(text) {
   const el = $('ble-status');
   el.textContent = text;
@@ -258,7 +300,9 @@ $('btn-reconnect').addEventListener('click', async () => {
 });
 
 conn.onStatus = setStatus;
-conn.onData = (data) => {
+conn.onData = (raw) => {
+  const data = { ...raw };
+  if (hrConn.wanted) delete data.heartRate;   // le cœur vient de la montre
   Object.assign(live, data);
   session?.update(data, Date.now());
   if (currentScreen() === 'screen-live') render();
@@ -529,6 +573,7 @@ async function handleOAuthReturn() {
 // ---------- démarrage ----------
 
 async function init() {
+  renderHr();
   renderPicker();
   renderVoiceButton();
   if (/SamsungBrowser/i.test(navigator.userAgent)) {

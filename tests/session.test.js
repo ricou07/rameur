@@ -113,3 +113,26 @@ test('énergie 0xFFFF (non disponible) ignorée', () => {
   s.tick(2000);
   assert.equal(s.samples.at(-1).energy, 2);
 });
+
+test('cœur de la montre : prioritaire sur le rameur, indépendant de sa fraîcheur', () => {
+  const s = new Session();
+  s.start(0);
+  s.update({ distance: 0, energy: 0, strokeRate: 24, heartRate: 0 }, 0);
+  s.setHeartRate(130, 500);
+  s.update({ strokeRate: 25, heartRate: 0 }, 1000);   // le rameur n'écrase pas la montre
+  assert.equal(s.current.heartRate, 130);
+  assert.equal(s.lastDataAt, 1000);                   // la montre ne rend pas le rameur « frais »
+  s.setHeartRate(140, 7000);
+  s.tick(7000);                                       // rameur muet depuis 6 s, montre fraîche
+  assert.equal(s.current.strokeRate, 0);
+  assert.equal(s.current.heartRate, 140);
+  s.tick(13000);                                      // montre muette depuis 6 s
+  assert.equal(s.current.heartRate, 0);
+});
+
+test('lastHrAt survit à la sauvegarde', () => {
+  const s = new Session();
+  s.start(0);
+  s.setHeartRate(120, 100);
+  assert.equal(Session.fromJSON(JSON.parse(JSON.stringify(s))).lastHrAt, 100);
+});

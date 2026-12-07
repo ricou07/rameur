@@ -35,6 +35,13 @@ réelle et rejoint la nouvelle cible en 10 secondes. La séance se termine seule
 Ajouter une séance : un objet de plus dans `WORKOUTS` (`js/workouts.js`) — nom, famille, niveau,
 description et blocs `{ seconds, spm, knob }`. `npm test` vérifie qu'elle est valide.
 
+## Fréquence cardiaque (montre Garmin)
+
+Sur la montre (ex. Epix Pro) : Paramètres → Fréquence cardiaque au poignet → « Diffuser pendant
+l'activité », puis lance « Aviron en salle ». Dans l'appli, touche ❤ en haut et choisis la montre.
+Le cœur s'affiche pendant la séance et part dans le fichier TCX. La montre enregistre aussi la séance
+pour Garmin Connect et l'envoie à Strava : n'utilise pas alors le bouton Strava de l'appli (doublon).
+
 ## Installer sur la tablette
 
 Ouvre la page dans **Chrome** (pas Samsung Internet) → menu ⋮ → **Ajouter à l'écran d'accueil**. L'appli s'ouvre
