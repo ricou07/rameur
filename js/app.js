@@ -475,6 +475,9 @@ $('btn-strava').addEventListener('click', async () => {
       <ol>
         <li>« Choisir des fichiers » → dossier <strong>Téléchargements</strong> → ce fichier ;</li>
         <li>type d'activité : <strong>Aviron</strong>, puis « Enregistrer et afficher ».</li>
+        ${session.lastHrAt != null ? `<li>la montre a aussi envoyé sa séance sur Strava, sans distance ni watts :
+          ouvre-la sur Strava → « … » → <strong>Supprimer</strong>. Elle reste dans Garmin Connect et compte
+          toujours dans ton entraînement Garmin.</li>` : ''}
       </ol>
       Sur téléphone, si la page d'import ne s'affiche pas : menu ⋮ de Chrome → <strong>Version ordinateur</strong>.
       <a href="${STRAVA_UPLOAD}" target="_blank" rel="noopener">Rouvrir la page d'import</a>`;

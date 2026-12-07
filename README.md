@@ -40,7 +40,9 @@ description et blocs `{ seconds, spm, knob }`. `npm test` vérifie qu'elle est v
 Sur la montre (ex. Epix Pro) : Paramètres → Fréquence cardiaque au poignet → « Diffuser pendant
 l'activité », puis lance « Aviron en salle ». Dans l'appli, touche ❤ en haut et choisis la montre.
 Le cœur s'affiche pendant la séance et part dans le fichier TCX. La montre enregistre aussi la séance
-pour Garmin Connect et l'envoie à Strava : n'utilise pas alors le bouton Strava de l'appli (doublon).
+pour Garmin Connect et l'envoie à Strava, mais sans distance, watts ni allure. Envoie donc la séance de
+l'appli (« Envoyer sur Strava ») et supprime sur Strava celle de la montre : elle reste dans Garmin
+Connect et compte toujours dans l'entraînement Garmin.
 
 ## Installer sur la tablette
 
