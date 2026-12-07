@@ -1,8 +1,7 @@
-// Métronome de cadence : « tic » à l'attaque, « toc » plus doux à la fin de la poussée (1/3 du coup).
+// Métronome de cadence : un « tic » fort à chaque attaque.
 // Sons synthétisés avec Web Audio, planifiés un peu à l'avance pour rester réguliers.
 
 const KEY = 'metronome';
-const DRIVE_RATIO = 1 / 3;
 const LOOKAHEAD = 0.15; // s planifiées à l'avance
 const TICK_MS = 40;
 
@@ -12,7 +11,7 @@ export function planBeats(nextCatch, horizon, spm) {
   const beats = [];
   let c = nextCatch;
   while (c < horizon) {
-    beats.push({ kind: 'catch', at: c }, { kind: 'finish', at: c + period * DRIVE_RATIO });
+    beats.push({ kind: 'catch', at: c });
     c += period;
   }
   return { beats, nextCatch: c };
@@ -26,18 +25,21 @@ export function createMetronome(storage) {
   let enabled = true;
   try { enabled = storage.getItem(KEY) !== 'off'; } catch { /* stockage bloqué */ }
 
-  function click(at, kind) {
-    const osc = ctx.createOscillator();
+  // Tic fort et perçant : onde carrée aiguë + un peu de grave, au volume maximal sans saturer.
+  function click(at) {
     const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = kind === 'catch' ? 1400 : 700;
-    const vol = kind === 'catch' ? 0.6 : 0.25;
     gain.gain.setValueAtTime(0.0001, at);
-    gain.gain.exponentialRampToValueAtTime(vol, at + 0.005);
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.06);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(at);
-    osc.stop(at + 0.08);
+    gain.gain.exponentialRampToValueAtTime(1, at + 0.003);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.09);
+    gain.connect(ctx.destination);
+    for (const [type, freq] of [['square', 1600], ['triangle', 800]]) {
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.value = freq;
+      osc.connect(gain);
+      osc.start(at);
+      osc.stop(at + 0.1);
+    }
   }
 
   function stop() {
@@ -58,7 +60,7 @@ export function createMetronome(storage) {
       if (!spm) { nextCatch = now + 0.1; return; }
       if (nextCatch < now) nextCatch = now + 0.05; // rattrapage après une mise en veille
       const plan = planBeats(nextCatch, now + LOOKAHEAD, spm);
-      for (const b of plan.beats) click(b.at, b.kind);
+      for (const b of plan.beats) click(b.at);
       nextCatch = plan.nextCatch;
     }, TICK_MS);
   }

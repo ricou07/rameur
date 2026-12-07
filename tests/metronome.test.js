@@ -4,9 +4,9 @@ import { planBeats } from '../js/metronome.js';
 
 const r = (beats) => beats.map((b) => `${b.kind}@${b.at.toFixed(3)}`);
 
-test('30 coups/min : une attaque toutes les 2 s, fin de poussée au premier tiers', () => {
+test('30 coups/min : un tic toutes les 2 s, à l\'attaque seulement', () => {
   const { beats, nextCatch } = planBeats(10, 13, 30);
-  assert.deepEqual(r(beats), ['catch@10.000', 'finish@10.667', 'catch@12.000', 'finish@12.667']);
+  assert.deepEqual(r(beats), ['catch@10.000', 'catch@12.000']);
   assert.equal(nextCatch, 14);
 });
 

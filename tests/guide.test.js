@@ -64,3 +64,13 @@ test('cadencePaths : vert dans la cible (± 2), rouge en dehors', () => {
   assert.equal(ok, 'M0 100V28.57h1V100Z M1 100V23.81h1V100Z');
   assert.equal(ko, 'M2 100V50h1V100Z');
 });
+
+import { rampSpm } from '../js/guide.js';
+
+test('rampSpm : passe de la cadence de départ à la cible en 10 s', () => {
+  assert.equal(rampSpm(20, 32, 0), 20);
+  assert.equal(rampSpm(20, 32, 5), 26);
+  assert.equal(rampSpm(20, 32, 10), 32);
+  assert.equal(rampSpm(20, 32, 60), 32);
+  assert.equal(rampSpm(null, 32, 0), 32);
+});

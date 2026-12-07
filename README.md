@@ -29,7 +29,8 @@ Après la connexion, choisis une séance (cardio, endurance, musculation) ou « 
 La bande de blocs montre la cadence cible de chaque bloc et la position de la molette (m1 à m10) ;
 une voix annonce les blocs, prévient 10 s avant de tourner la molette et t'encourage.
 Le bouton 🔊 en haut coupe ou remet la voix. Le bouton 🥁 coupe ou remet le métronome, qui bat la
-cadence cible : « tic » à l'attaque, « toc » plus doux à la fin de la poussée. La séance se termine seule à la fin du programme.
+cadence cible d'un « tic » à chaque attaque. Au changement de bloc, son tempo part de ta cadence
+réelle et rejoint la nouvelle cible en 10 secondes. La séance se termine seule à la fin du programme.
 
 Ajouter une séance : un objet de plus dans `WORKOUTS` (`js/workouts.js`) — nom, famille, niveau,
 description et blocs `{ seconds, spm, knob }`. `npm test` vérifie qu'elle est valide.

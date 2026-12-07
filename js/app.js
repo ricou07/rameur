@@ -5,7 +5,7 @@ import { Session } from './session.js';
 import { buildTcx } from './tcx.js';
 import { authorizeUrl, exchangeCode, uploadTcx, isConfigured, isConnected } from './strava.js';
 import { listByFamily, findWorkout, workoutSeconds, LEVELS } from './workouts.js';
-import { positionAt, bandShift, heightPct, cadencePaths, TOLERANCE } from './guide.js';
+import { positionAt, bandShift, heightPct, cadencePaths, rampSpm, TOLERANCE } from './guide.js';
 import { Coach } from './coach.js';
 import { createVoice } from './voice.js';
 import { createMetronome } from './metronome.js';
@@ -33,10 +33,19 @@ const voice = createVoice(localStorage);
 const metro = createMetronome(localStorage);
 
 // Cadence cible du moment pour le métronome (null = silence).
+// Au changement de bloc, le tempo part de la cadence réelle du rameur (ou de la cible précédente)
+// et rejoint la nouvelle cible en 10 s, pour pouvoir suivre les tics.
 function targetSpm() {
   if (!guided || session?.state !== 'running') return null;
   const p = positionAt(guided.workout, session.activeSeconds);
-  return p.done ? null : p.block.spm;
+  if (p.done) return null;
+  if (guided.rampIndex !== p.index) {
+    guided.rampIndex = p.index;
+    const fresh = session.lastDataAt != null && Date.now() - session.lastDataAt < 5000;
+    const measured = fresh ? session.current.strokeRate : 0;
+    guided.rampFrom = p.index === 0 ? null : (measured > 0 ? measured : guided.workout.blocks[p.index - 1].spm);
+  }
+  return rampSpm(guided.rampFrom, p.block.spm, p.blockElapsed);
 }
 
 // ---------- utilitaires ----------

@@ -74,3 +74,10 @@ export function cadencePaths(samples, target) {
   }
   return { ok: ok.join(' '), ko: ko.join(' ') };
 }
+
+// Cadence du métronome au début d'un bloc : passe progressivement de `from` à la cible en `duration` s.
+export const RAMP_SECONDS = 10;
+export function rampSpm(from, to, elapsed, duration = RAMP_SECONDS) {
+  if (from == null || elapsed >= duration) return to;
+  return from + ((to - from) * Math.max(elapsed, 0)) / duration;
+}
