@@ -173,21 +173,21 @@ code { background: var(--card); padding: 2px 6px; border-radius: 6px; }
 /* Téléphone couché : tout doit tenir sans défiler. */
 @media (max-height: 500px) {
   header { padding: 6px 12px; }
-  .screen { padding: 8px 12px; }
-  .g-head { gap: 16px; margin-bottom: 6px; }
+  .screen { padding: 4px 12px; }
+  .g-head { gap: 16px; margin-bottom: 0; align-items: center; }
   .g-left { font-size: 2.4rem; }
   #g-now { font-size: 1.1rem; }
   .g-info { font-size: 1rem; }
-  .band { height: 31vh; margin-bottom: 6px; }
+  .band { height: 31vh; margin-bottom: 4px; }
   .col .lbl { min-height: 0; gap: 0; }
-  #g-figure { width: 110px; margin: -6px 0; }
+  #g-figure { width: 190px; margin: -6px 0 -4px; }
   .col .big { font-size: 2.1rem; }
   .col .spm { font-size: .95rem; }
   .col small { font-size: .75rem; }
   #screen-live.guided .tiles { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
-  #screen-live.guided .tile { padding: 6px 8px; border-radius: 10px; }
+  #screen-live.guided .tile { padding: 3px 8px; border-radius: 10px; }
   #screen-live.guided .tile .label { font-size: .75rem; }
-  #screen-live.guided .tile .value { font-size: 1.6rem; }
+  #screen-live.guided .tile .value { font-size: 1.4rem; }
   #screen-live.guided .controls { margin-top: 8px; }
   #screen-live.guided .controls button.big { padding: 10px; font-size: 1.1rem; }
 }
@@ -204,7 +204,7 @@ button.icon.hr.on { color: #ff5c7a; border-color: #5a2030; font-weight: 700; }
 }
 
 /* bonhomme qui rame */
-#g-figure { width: clamp(120px, 22vw, 200px); height: auto; flex: 0 0 auto; }
+#g-figure { width: clamp(200px, 34vw, 340px); height: auto; flex: 0 0 auto; transform: scaleX(-1); } /* pieds à droite */
 #g-figure .rail { stroke: #3a404d; stroke-width: 3; stroke-linecap: round; }
 #g-figure .wheel { fill: #2c2f36; stroke: #4a5263; stroke-width: 2; }
 #g-figure .plate { stroke: #6a7385; stroke-width: 3; stroke-linecap: round; }
@@ -213,3 +213,4 @@ button.icon.hr.on { color: #ff5c7a; border-color: #5a2030; font-weight: 700; }
 #g-figure .limb { stroke: var(--accent); stroke-width: 5; stroke-linecap: round; }
 #g-figure .limb.body { stroke-width: 7; }
 #g-figure .head { fill: var(--accent); }
+@media (max-width: 600px) { #g-figure { width: 100%; } }
