@@ -36,3 +36,7 @@ test('la poussée est plus rapide que le retour', () => {
   assert.ok(rowerPose(DRIVE / 2).hip.x > rowerPose(0).hip.x + 15);
   assert.ok(rowerPose(DRIVE + 0.1).hip.x > rowerPose(DRIVE).hip.x - 2); // au début du retour, le siège ne bouge presque pas
 });
+
+test('les mains restent toujours devant le ventilateur (bord à x = 36)', () => {
+  for (let p = 0; p < 1; p += 0.02) assert.ok(rowerPose(p).hand.x >= 40, `phase ${p}`);
+});

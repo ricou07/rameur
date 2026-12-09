@@ -141,7 +141,7 @@ code { background: var(--card); padding: 2px 6px; border-radius: 6px; }
 .g-head { display: flex; align-items: flex-end; gap: 24px; flex-wrap: wrap; margin-bottom: 12px; }
 .g-left { display: block; font-size: clamp(2.6rem, 8vw, 4.5rem); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
 .g-head .label { color: var(--muted); }
-.g-info { flex: 1; font-size: 1.2rem; }
+.g-info { flex: 0 1 auto; font-size: 1.2rem; }
 #g-now { font-weight: 600; font-size: 1.4rem; }
 .band { --window: 240; position: relative; overflow: hidden; height: clamp(200px, 42vh, 340px); margin-bottom: 16px; }
 @media (min-width: 1000px) { .band { --window: 480; } }
@@ -180,7 +180,7 @@ code { background: var(--card); padding: 2px 6px; border-radius: 6px; }
   .g-info { font-size: 1rem; }
   .band { height: 31vh; margin-bottom: 4px; }
   .col .lbl { min-height: 0; gap: 0; }
-  #g-figure { width: 190px; margin: -6px 0 -4px; }
+  #g-figure { width: 130px; margin: -6px 0 -4px; }
   .col .big { font-size: 2.1rem; }
   .col .spm { font-size: .95rem; }
   .col small { font-size: .75rem; }
@@ -204,7 +204,7 @@ button.icon.hr.on { color: #ff5c7a; border-color: #5a2030; font-weight: 700; }
 }
 
 /* bonhomme qui rame */
-#g-figure { width: clamp(200px, 34vw, 340px); height: auto; flex: 0 0 auto; transform: scaleX(-1); } /* pieds à droite */
+#g-figure { width: clamp(140px, 24vw, 240px); height: auto; flex: 0 0 auto; transform: scaleX(-1); } /* pieds à droite */
 #g-figure .rail { stroke: #3a404d; stroke-width: 3; stroke-linecap: round; }
 #g-figure .wheel { fill: #2c2f36; stroke: #4a5263; stroke-width: 2; }
 #g-figure .plate { stroke: #6a7385; stroke-width: 3; stroke-linecap: round; }
@@ -213,4 +213,4 @@ button.icon.hr.on { color: #ff5c7a; border-color: #5a2030; font-weight: 700; }
 #g-figure .limb { stroke: var(--accent); stroke-width: 5; stroke-linecap: round; }
 #g-figure .limb.body { stroke-width: 7; }
 #g-figure .head { fill: var(--accent); }
-@media (max-width: 600px) { #g-figure { width: 100%; } }
+@media (max-width: 600px) { #g-figure { width: min(100%, 260px); } }

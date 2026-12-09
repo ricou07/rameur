@@ -7,12 +7,13 @@ export const DRIVE = 1 / 3;
 const FOOT = { x: 40, y: 72 };
 const LEG = 34;            // cuisse = tibia
 const HIP_Y = 72;
-const HIP_CATCH = 60;
+const HIP_CATCH = 64;
 const HIP_FINISH = 104;
 const TORSO = 40;
 const HEAD = 50;
 const ARM = 22;            // bras = avant-bras
 const HANDLE_Y = 60;
+const HAND_MIN_X = 40;     // le ventilateur s'arrête à x = 36 : les mains ne vont pas plus loin
 
 const clamp = (v) => Math.min(Math.max(v, 0), 1);
 const smooth = (v) => { const x = clamp(v); return x * x * (3 - 2 * x); };
@@ -46,11 +47,11 @@ export function rowerPose(phase) {
   const { legs, body, arms } = phases(phase);
   const hip = { x: lerp(HIP_CATCH, HIP_FINISH, legs), y: HIP_Y };
   const knee = joint(FOOT, hip, LEG, (p1, p2) => p1.y < p2.y);           // genou vers le haut
-  const ang = ((lerp(-32, 25, body)) * Math.PI) / 180;                    // < 0 : penché vers l'avant
+  const ang = ((lerp(-25, 25, body)) * Math.PI) / 180;                    // < 0 : penché vers l'avant
   const shoulder = { x: hip.x + TORSO * Math.sin(ang), y: hip.y - TORSO * Math.cos(ang) };
   const head = { x: hip.x + HEAD * Math.sin(ang), y: hip.y - HEAD * Math.cos(ang) };
   const reach = Math.sqrt(Math.max((2 * ARM - 1) ** 2 - (HANDLE_Y - shoulder.y) ** 2, 0));
-  const hand = { x: lerp(shoulder.x - reach, hip.x + 4, arms), y: HANDLE_Y };
+  const hand = { x: lerp(Math.max(shoulder.x - reach, HAND_MIN_X), hip.x + 4, arms), y: HANDLE_Y };
   const elbow = joint(shoulder, hand, ARM, (p1, p2) => p1.y > p2.y);      // coude vers le bas
   return { foot: { ...FOOT }, knee, hip, shoulder, head, hand, elbow };
 }
