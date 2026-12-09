@@ -6,7 +6,7 @@ import { buildTcx } from './tcx.js';
 import { authorizeUrl, exchangeCode, uploadTcx, isConfigured, isConnected } from './strava.js';
 import { listByFamily, findWorkout, workoutSeconds, LEVELS } from './workouts.js';
 import { positionAt, bandOffset, heightPct, cadencePaths, rampSpm, TOLERANCE } from './guide.js';
-import { rowerPose } from './figure.js';
+import { rowerPose, WHEEL } from './figure.js';
 import { Coach } from './coach.js';
 import { createVoice } from './voice.js';
 import { createMetronome } from './metronome.js';
@@ -200,7 +200,7 @@ function drawFigure(phase) {
   setLine('f-torso', p.hip, p.shoulder);
   setLine('f-upper', p.shoulder, p.elbow);
   setLine('f-fore', p.elbow, p.hand);
-  setLine('f-chain', { x: 24, y: 60 }, p.hand);
+  setLine('f-chain', WHEEL, p.hand);
   $('f-head').setAttribute('cx', p.head.x.toFixed(1));
   $('f-head').setAttribute('cy', p.head.y.toFixed(1));
   $('f-seat').setAttribute('x', (p.hip.x - 9).toFixed(1));
