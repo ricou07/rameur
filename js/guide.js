@@ -53,10 +53,10 @@ export function eventsBetween(w, t0, t1) {
 
 export const TOLERANCE = 2; // coups/min : dans la cible si |cadence - cible| ≤ 2
 
-// Nombre de blocs décalés vers la gauche : le bloc en cours reste en 2e position
-// (le précédent reste visible avec sa courbe), sans laisser de vide à droite en fin de séance.
-export function bandShift(index, count, visible) {
-  return Math.max(0, Math.min(index - 1, count - visible));
+// Défilement de la bande (en secondes de séance masquées à gauche) : la position actuelle reste au
+// quart de la fenêtre visible, sans laisser de vide à droite en fin de séance.
+export function bandOffset(t, total, window, lead = 0.25) {
+  return Math.max(0, Math.min(t - lead * window, total - window));
 }
 
 // Hauteur en % de la bande pour une cadence (0 → 0 %, 42 coups/min et plus → 100 %).

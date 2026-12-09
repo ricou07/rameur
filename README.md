@@ -26,7 +26,8 @@ résultat : il indique ce que le rameur expose.
 ## Séances guidées
 
 Après la connexion, choisis une séance (cardio, endurance, musculation) ou « Séance libre ».
-La bande de blocs montre la cadence cible de chaque bloc et la position de la molette (m1 à m10) ;
+La bande de blocs (largeur = durée, hauteur = cadence) défile en continu et montre la cadence cible,
+la molette (1 à 10) et la durée de chaque bloc ; un petit rameur animé suit le rythme du métronome ;
 une voix annonce les blocs, prévient 10 s avant de tourner la molette et t'encourage.
 Le bouton 🔊 en haut coupe ou remet la voix. Le bouton 🥁 coupe ou remet le métronome, qui bat la
 cadence cible d'un « tic » à chaque attaque. Au changement de bloc, son tempo part de ta cadence

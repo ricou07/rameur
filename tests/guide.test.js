@@ -42,15 +42,14 @@ test('pas de « soon » après un bloc de moins de 20 s, dernière minute si tot
   assert.ok(!types(eventsBetween(w, -1, 1000)).some((x) => x.startsWith('lastMinute')));
 });
 
-import { bandShift, heightPct, cadencePaths } from '../js/guide.js';
+import { bandOffset, heightPct, cadencePaths } from '../js/guide.js';
 
-test('bandShift : le bloc en cours reste en 2e position, sans vide à droite', () => {
-  assert.equal(bandShift(0, 18, 5), 0);
-  assert.equal(bandShift(1, 18, 5), 0);
-  assert.equal(bandShift(2, 18, 5), 1);
-  assert.equal(bandShift(10, 18, 5), 9);
-  assert.equal(bandShift(17, 18, 5), 13);
-  assert.equal(bandShift(2, 3, 5), 0);
+test('bandOffset : défilement continu, position au quart de la fenêtre, sans vide au bout', () => {
+  assert.equal(bandOffset(0, 1500, 240), 0);
+  assert.equal(bandOffset(60, 1500, 240), 0);
+  assert.equal(bandOffset(100, 1500, 240), 40);
+  assert.equal(bandOffset(1490, 1500, 240), 1260);
+  assert.equal(bandOffset(50, 120, 240), 0);     // séance plus courte que la fenêtre
 });
 
 test('heightPct : proportionnel à la cadence, borné à 100', () => {

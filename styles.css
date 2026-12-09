@@ -143,17 +143,18 @@ code { background: var(--card); padding: 2px 6px; border-radius: 6px; }
 .g-head .label { color: var(--muted); }
 .g-info { flex: 1; font-size: 1.2rem; }
 #g-now { font-weight: 600; font-size: 1.4rem; }
-.band { --visible: 3; position: relative; overflow: hidden; height: clamp(200px, 42vh, 340px); margin-bottom: 16px; }
-@media (min-width: 1000px) { .band { --visible: 5; } }
-.track { display: flex; height: 100%; transition: transform .7s ease; }
-.col { position: relative; flex: 1 1 0; min-width: 0; height: 100%; }
+.band { --window: 240; position: relative; overflow: hidden; height: clamp(200px, 42vh, 340px); margin-bottom: 16px; }
+@media (min-width: 1000px) { .band { --window: 480; } }
+.track { display: flex; height: 100%; transition: transform 1s linear; }
+.col { position: relative; min-width: 0; height: 100%; container-type: inline-size; }
 .col .shape, .col svg, .col .lbl { position: absolute; left: 3px; right: 3px; bottom: 0; }
 .col .shape { background: #2c2f36; border-radius: 12px 12px 0 0; }
 .col svg { width: calc(100% - 6px); height: 100%; }
-.col path.ok { fill: #3ddc84; opacity: .85; }
-.col path.ko { fill: #ff4d4d; opacity: .85; }
+.col path.ok { fill: #3ddc84; opacity: .7; }
+.col path.ko { fill: #ff4d4d; opacity: .7; }
 .col .lbl { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  min-height: 90px; text-shadow: 0 1px 3px #000; pointer-events: none; }
+  min-height: 90px; text-shadow: 0 0 4px #000, 0 1px 3px #000; pointer-events: none;
+  white-space: nowrap; overflow: hidden; }
 .col .big { font-size: clamp(2rem, 9vw, 3.6rem); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
 .col .big:empty { display: none; }
 .col .spm { font-size: 1.1rem; font-weight: 600; }
@@ -177,8 +178,9 @@ code { background: var(--card); padding: 2px 6px; border-radius: 6px; }
   .g-left { font-size: 2.4rem; }
   #g-now { font-size: 1.1rem; }
   .g-info { font-size: 1rem; }
-  .band { height: 35vh; margin-bottom: 6px; }
+  .band { height: 31vh; margin-bottom: 6px; }
   .col .lbl { min-height: 0; gap: 0; }
+  #g-figure { width: 110px; margin: -6px 0; }
   .col .big { font-size: 2.1rem; }
   .col .spm { font-size: .95rem; }
   .col small { font-size: .75rem; }
@@ -192,3 +194,22 @@ code { background: var(--card); padding: 2px 6px; border-radius: 6px; }
 button.icon.off { opacity: .35; text-decoration: line-through; }
 button.icon.hr { color: var(--muted); font-variant-numeric: tabular-nums; }
 button.icon.hr.on { color: #ff5c7a; border-color: #5a2030; font-weight: 700; }
+
+.col:not(.now) .big { font-size: clamp(1.1rem, 4vw, 1.6rem); color: #cfd5df; }
+@container (max-width: 90px) {
+  .lbl small { display: none; }
+  .lbl .spm { font-size: .75rem; }
+  .col:not(.now) .big { font-size: .95rem; }
+  .col.now .big { font-size: 1.4rem; }
+}
+
+/* bonhomme qui rame */
+#g-figure { width: clamp(120px, 22vw, 200px); height: auto; flex: 0 0 auto; }
+#g-figure .rail { stroke: #3a404d; stroke-width: 3; stroke-linecap: round; }
+#g-figure .wheel { fill: #2c2f36; stroke: #4a5263; stroke-width: 2; }
+#g-figure .plate { stroke: #6a7385; stroke-width: 3; stroke-linecap: round; }
+#g-figure .chain { stroke: #6a7385; stroke-width: 1.2; stroke-dasharray: 2 2; }
+#g-figure .seat { fill: #6a7385; }
+#g-figure .limb { stroke: var(--accent); stroke-width: 5; stroke-linecap: round; }
+#g-figure .limb.body { stroke-width: 7; }
+#g-figure .head { fill: var(--accent); }

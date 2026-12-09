@@ -17,11 +17,20 @@ export function planBeats(nextCatch, horizon, spm) {
   return { beats, nextCatch: c };
 }
 
+// Phase (0 à 1) du coup en cours à l'instant `now`, d'après les tics déjà planifiés.
+export function phaseAt(catches, now) {
+  let last = null;
+  for (const c of catches) if (c.at <= now) last = c;
+  if (!last) return null;
+  return Math.min((now - last.at) / last.period, 0.999);
+}
+
 export function createMetronome(storage) {
   const AC = typeof window !== 'undefined' ? (window.AudioContext || window.webkitAudioContext) : null;
   let ctx = null;
   let timer = null;
   let nextCatch = 0;
+  let catches = [];   // derniers tics planifiés { at, period }, pour animer le bonhomme
   let enabled = true;
   try { enabled = storage.getItem(KEY) !== 'off'; } catch { /* stockage bloqué */ }
 
@@ -45,22 +54,28 @@ export function createMetronome(storage) {
   function stop() {
     clearInterval(timer);
     timer = null;
+    catches = [];
   }
 
   // getSpm() donne la cadence cible du moment, ou null pour se taire.
+  // Le rythme tourne même son coupé : il anime le bonhomme.
   function start(getSpm) {
     stop();
-    if (!enabled || !AC) return;
+    if (!AC) return;
     ctx ??= new AC();
     ctx.resume?.();
     nextCatch = ctx.currentTime + 0.1;
     timer = setInterval(() => {
       const spm = getSpm();
       const now = ctx.currentTime;
-      if (!spm) { nextCatch = now + 0.1; return; }
+      if (!spm) { nextCatch = now + 0.1; catches = []; return; }
       if (nextCatch < now) nextCatch = now + 0.05; // rattrapage après une mise en veille
       const plan = planBeats(nextCatch, now + LOOKAHEAD, spm);
-      for (const b of plan.beats) click(b.at);
+      for (const b of plan.beats) {
+        if (enabled) click(b.at);
+        catches.push({ at: b.at, period: 60 / spm });
+      }
+      if (catches.length > 6) catches = catches.slice(-6);
       nextCatch = plan.nextCatch;
     }, TICK_MS);
   }
@@ -72,7 +87,10 @@ export function createMetronome(storage) {
     setEnabled(on) {
       enabled = on;
       try { storage.setItem(KEY, on ? 'on' : 'off'); } catch { /* sans importance */ }
-      if (!on) stop();
+    },
+    // Phase du coup en cours, synchronisée avec les tics (null à l'arrêt).
+    phase() {
+      return timer && ctx ? phaseAt(catches, ctx.currentTime) : null;
     },
     start,
     stop,

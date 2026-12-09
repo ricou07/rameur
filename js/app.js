@@ -5,7 +5,8 @@ import { Session } from './session.js';
 import { buildTcx } from './tcx.js';
 import { authorizeUrl, exchangeCode, uploadTcx, isConfigured, isConnected } from './strava.js';
 import { listByFamily, findWorkout, workoutSeconds, LEVELS } from './workouts.js';
-import { positionAt, bandShift, heightPct, cadencePaths, rampSpm, TOLERANCE } from './guide.js';
+import { positionAt, bandOffset, heightPct, cadencePaths, rampSpm, TOLERANCE } from './guide.js';
+import { rowerPose } from './figure.js';
 import { Coach } from './coach.js';
 import { createVoice } from './voice.js';
 import { createMetronome } from './metronome.js';
@@ -167,19 +168,53 @@ function startGuided(workout, startAt) {
     coach: new Coach(workout, { speak: voice.speak, startAt }),
     history: workout.blocks.map(() => []),   // cadence seconde par seconde, par bloc
   };
+  // Largeur de chaque bloc proportionnelle à sa durée.
   $('g-band').innerHTML = '<div class="track">' + workout.blocks.map((b) => {
     const h = heightPct(b.spm);
-    return `<div class="col"><div class="shape" style="height:${h}%"></div>`
+    return `<div class="col" style="flex:${b.seconds} 1 0"><div class="shape" style="height:${h}%"></div>`
       + `<svg viewBox="0 0 ${b.seconds} 100" preserveAspectRatio="none"><path class="ok"/><path class="ko"/></svg>`
       + `<div class="lbl" style="height:${h}%"><span class="big"></span><span class="spm">${b.spm} cps/min</span>`
       + `<small>molette ${b.knob}</small></div><div class="cursor"></div></div>`;
   }).join('') + '</div>';
-  const track = $('g-band').firstChild;
-  track.style.width = `${(100 * workout.blocks.length) / visibleBlocks()}%`;
+  animateFigure();
 }
 
-function visibleBlocks() {
-  return parseInt(getComputedStyle($('g-band')).getPropertyValue('--visible'), 10) || 3;
+// Secondes de séance visibles dans la bande (4 min sur téléphone, 8 sur grand écran).
+function bandWindow(total) {
+  const w = parseInt(getComputedStyle($('g-band')).getPropertyValue('--window'), 10) || 240;
+  return Math.min(w, total);
+}
+
+// ---------- bonhomme qui rame au rythme du métronome ----------
+
+function setLine(id, a, b) {
+  const el = $(id);
+  el.setAttribute('x1', a.x.toFixed(1)); el.setAttribute('y1', a.y.toFixed(1));
+  el.setAttribute('x2', b.x.toFixed(1)); el.setAttribute('y2', b.y.toFixed(1));
+}
+
+function drawFigure(phase) {
+  const p = rowerPose(phase);
+  setLine('f-shin', p.foot, p.knee);
+  setLine('f-thigh', p.knee, p.hip);
+  setLine('f-torso', p.hip, p.shoulder);
+  setLine('f-upper', p.shoulder, p.elbow);
+  setLine('f-fore', p.elbow, p.hand);
+  setLine('f-chain', { x: 24, y: 60 }, p.hand);
+  $('f-head').setAttribute('cx', p.head.x.toFixed(1));
+  $('f-head').setAttribute('cy', p.head.y.toFixed(1));
+  $('f-seat').setAttribute('x', (p.hip.x - 9).toFixed(1));
+}
+
+function animateFigure() {
+  if (guided?.animating) return;
+  guided.animating = true;
+  const frame = () => {
+    if (!guided) return;
+    drawFigure(metro.phase() ?? 0);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
 }
 
 // Enregistre la cadence de la seconde écoulée dans le bloc en cours (appelé par le chrono).
@@ -196,17 +231,29 @@ function renderGuide(spm) {
   const n = workout.blocks.length;
   $('g-left').textContent = fmtTime(Math.ceil(p.totalRemaining));
   $('g-now').textContent = `Bloc ${p.index + 1}/${n} · ${p.block.spm} cps/min · molette ${p.block.knob}`;
-  $('g-next').textContent = p.next ? `Suivant : ${p.next.spm} cps/min · molette ${p.next.knob}` : 'Dernier bloc';
+  $('g-next').textContent = p.next
+    ? `Suivant : ${fmtTime(p.next.seconds)} à ${p.next.spm} cps/min · molette ${p.next.knob}`
+    : 'Dernier bloc';
   const track = $('g-band').firstChild;
-  const visible = visibleBlocks();
-  track.style.width = `${(100 * n) / visible}%`;
-  track.style.transform = `translateX(${(-100 * bandShift(p.index, n, visible)) / n}%)`;
+  const win = bandWindow(p.total);
+  track.style.width = `${(100 * p.total) / win}%`;
+  const offset = bandOffset(t, p.total, win);
+  track.style.transform = `translateX(${(-100 * offset) / p.total}%)`;
+  let start = 0;
   const running = session?.state === 'running';
   const inTarget = Math.abs(spm - p.block.spm) <= TOLERANCE;
   [...track.children].forEach((col, i) => {
+    // Texte centré sur la partie visible du bloc (un bloc long dépasse de l'écran).
+    const sec = workout.blocks[i].seconds;
+    const lbl = col.querySelector('.lbl');
+    lbl.style.left = `calc(3px + ${(100 * Math.max(0, offset - start)) / sec}%)`;
+    lbl.style.right = `calc(3px + ${(100 * Math.max(0, start + sec - offset - win)) / sec}%)`;
+    start += sec;
     col.classList.toggle('done', i < p.index);
     col.classList.toggle('now', i === p.index);
-    col.querySelector('.big').textContent = i === p.index ? fmtTime(Math.ceil(p.blockRemaining)) : '';
+    // Bloc en cours : temps restant ; blocs à venir : leur durée.
+    col.querySelector('.big').textContent = i === p.index ? fmtTime(Math.ceil(p.blockRemaining))
+      : i > p.index ? fmtTime(workout.blocks[i].seconds) : '';
     if (i === p.index || i === p.index - 1) {
       const { ok, ko } = cadencePaths(history[i], workout.blocks[i].spm);
       col.querySelector('.ok').setAttribute('d', ok);
@@ -233,7 +280,6 @@ function renderVoiceButton() {
 $('btn-metro').addEventListener('click', () => {
   metro.setEnabled(!metro.enabled);
   renderVoiceButton();
-  if (metro.enabled && guided && session?.state === 'running') metro.start(targetSpm);
 });
 
 $('btn-voice').addEventListener('click', () => {

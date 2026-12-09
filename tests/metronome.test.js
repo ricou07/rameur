@@ -22,3 +22,15 @@ test('changement de cadence : le prochain coup suit la nouvelle cadence', () => 
   p = planBeats(p.nextCatch, 3.1, 30);     // à 3 s, nouvelle cadence 30 : suivant à 5 s
   assert.equal(p.nextCatch, 5);
 });
+
+import { phaseAt } from '../js/metronome.js';
+
+test('phaseAt : position dans le coup en cours d\'après les tics planifiés', () => {
+  const catches = [{ at: 10, period: 2 }, { at: 12, period: 2 }, { at: 14, period: 2.5 }];
+  assert.equal(phaseAt(catches, 9), null);       // avant le premier tic
+  assert.equal(phaseAt(catches, 10), 0);
+  assert.equal(phaseAt(catches, 11), 0.5);
+  assert.equal(phaseAt(catches, 13.5), 0.75);
+  assert.equal(phaseAt(catches, 15.25), 0.5);    // tic planifié à 14 : période 2,5
+  assert.ok(phaseAt(catches, 30) < 1);           // plus de tic : reste en fin de coup
+});
