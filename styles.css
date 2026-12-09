@@ -213,4 +213,23 @@ button.icon.hr.on { color: #ff5c7a; border-color: #5a2030; font-weight: 700; }
 #g-figure .limb { stroke: var(--accent); stroke-width: 5; stroke-linecap: round; }
 #g-figure .limb.body { stroke-width: 7; }
 #g-figure .head { fill: var(--accent); }
-@media (max-width: 600px) { #g-figure { width: min(100%, 260px); } }
+/* Téléphone debout : tout l'écran de séance tient sans défiler. */
+@media (max-width: 600px) {
+  header { padding: 8px 10px; gap: 8px; }
+  header h1 { font-size: 1rem; }
+  button.icon { padding: 4px 8px; font-size: 1.2rem; }
+  .screen { padding: 8px 10px; }
+  .g-head { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: center; margin-bottom: 6px; }
+  .g-head > div:first-child { grid-column: 1; grid-row: 1; }
+  #g-figure { grid-column: 2; grid-row: 1; justify-self: end; width: min(100%, 210px); }
+  .g-info { grid-column: 1 / -1; grid-row: 2; font-size: .95rem; }
+  #g-now { font-size: 1.05rem; }
+  .g-left { font-size: 3rem; }
+  .band { height: 33vh; margin-bottom: 8px; }
+  #screen-live.guided .tiles { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  #screen-live.guided .tile { padding: 4px 8px; border-radius: 10px; }
+  #screen-live.guided .tile .label { font-size: .75rem; }
+  #screen-live.guided .tile .value { font-size: 1.6rem; }
+  #screen-live.guided .controls { margin-top: 8px; }
+  #screen-live.guided .controls button.big { padding: 12px; font-size: 1.15rem; }
+}
