@@ -84,6 +84,19 @@ la cadence.
   (« Ta puissance de référence : 142 W ») ; la séance reste envoyable sur Strava comme les autres.
 - Voix : annonce de chaque palier (« Palier 4 : 95 watts »), encouragements, « Test terminé, bravo ! ».
 
+## Une seule molette par séance (demande de l'utilisateur, 2026-12-10)
+
+- L'utilisateur n'a pas le temps de tourner la molette pendant la séance : **chaque séance a un seul
+  réglage**, `knob` au niveau de la séance (plus de molette par bloc). Il est annoncé au départ
+  (« Règle la molette sur 5 ») et affiché sur la carte de la séance et en haut de l'écran ; la voix
+  n'en parle plus aux changements de bloc.
+- L'intensité vient de la cadence et des watts. Cardio et endurance : molette **5** (comme le test,
+  donc des watts comparables). Musculation : molette **8**, l'effort varie par la cadence et les watts.
+- « Pyramide de résistance » devient **« Pyramide de force »** : molette 8, blocs de 2 min à 20 coups
+  dont la cible monte 80 → 85 → 90 → 95 → 100 → 95 → 90 → 85 → 80 %, séparés de 30 s à 24 coups / 55 %.
+- « Force lente » : molette 8, 6 × (2 min à 20 coups / 95 %, 1 min à 24 coups / 55 %).
+- Blocs de force (exclus de l'ajustement) : séance à molette ≥ 8 ou bloc à 22 coups ou moins.
+
 ## Séances ciblées
 
 - Chaque bloc des séances gagne `pct` (pourcentage de la référence, 30–150). Watts cibles =
@@ -125,9 +138,9 @@ la cadence.
 
 ## Précisions (après relecture — choix de Claude, à vérifier par l'utilisateur)
 
-- **Molette et watts** : la cible en watts vaut pour tous les blocs, la molette n'est qu'un conseil
-  pour l'atteindre à la cadence demandée. Comme la référence est mesurée molette 5, les blocs de
-  **force** (molette ≥ 8 ou cadence ≤ 22) sont **exclus de l'ajustement automatique**, pour qu'un
+- **Molette et watts** : la cible en watts vaut pour tous les blocs. Comme la référence est mesurée
+  molette 5, les blocs de **force** (séance à molette ≥ 8 ou cadence ≤ 22) sont **exclus de
+  l'ajustement automatique**, pour qu'un
   pourcentage mal réglé ne fasse pas baisser la référence à chaque séance. Les pourcentages de ces
   blocs pourront être affinés à l'usage.
 - **Le test dans le modèle existant** : on généralise plutôt que de dupliquer. Une séance peut avoir

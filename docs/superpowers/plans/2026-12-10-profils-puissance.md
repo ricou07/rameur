@@ -20,6 +20,7 @@ est une séance par blocs (`kind: 'test'`) comme les autres.
 - Clé des profils : `profils`. Nouvelles clés de séance : `seance_courbes`, `seance_profil`,
   `seance_bilan`, effacées par `clearSaved()`.
 - Écran de séance sans défilement à 412 × 780 et 844 × 390.
+- Une seule molette par séance (`workout.knob`), annoncée au départ ; plus de `knob` dans les blocs.
 - Molette du test : 5. Échauffement 180 s. Paliers 60 s, 50 W puis +15 W, 40 au plus.
 - Tolérance puissance ± 5 % ; arrêt du test < 95 % sur 15 s ; ajustement ±2 % maximum.
 - Cache du service worker à passer en `rameur-v14`, avec les nouveaux fichiers dans sa liste.
@@ -54,9 +55,10 @@ est une séance par blocs (`kind: 'test'`) comme les autres.
   - `powerHeightPct(watts, scale) -> number` : borné 0–100.
   - `powerPaths(samples, target, scale) -> { ok, ko }` : même format que `cadencePaths`
     (`samples = [{ x, power }]`), vert si `inPowerTarget`, rouge sinon ; `target == null` → tout en `ko`.
-  - `isForceBlock(block) -> boolean` : `knob >= 8 || spm <= 22`.
+  - `isForceBlock(w, block) -> boolean` : `w.knob >= 8 || block.spm <= 22`.
   - `wattsRange(w, ftp) -> string|null` : « 75–173 W » (min–max des blocs avec watts), `null` sans ftp.
-- Produces (`js/workouts.js`) : chaque bloc gagne `pct` ; `b(min, spm, knob, pct)`.
+- Produces (`js/workouts.js`) : chaque séance a `knob` (entier 1–10) ; les blocs deviennent
+  `{ seconds, spm, pct }` ; `b(min, spm, pct)`.
 
 - [ ] **Step 1 : tests** — `tests/power.test.js` :
   - `blockWatts({pct:110}, 150) === 165` ; `blockWatts({pct:110}, null) === null` ;
@@ -65,18 +67,24 @@ est une séance par blocs (`kind: 'test'`) comme les autres.
   - `powerHeightPct(225, 225) === 100`, `powerHeightPct(450, 225) === 100`, `powerHeightPct(0, 225) === 0`.
   - `powerPaths([{x:0,power:150},{x:1,power:100}], 150, 300)` →
     `ok === 'M0 100V50h1V100Z'`, `ko === 'M1 100V66.67h1V100Z'`.
-  - `isForceBlock({spm:20, knob:5})` vrai, `({spm:32, knob:6})` faux, `({spm:24, knob:9})` vrai.
+  - `isForceBlock({knob:5}, {spm:20})` vrai, `({knob:5}, {spm:32})` faux, `({knob:8}, {spm:24})` vrai.
   - `wattsRange(findWorkout('fractionne-minute'), 150) === '75–165 W'`.
   - Dans `tests/workouts.test.js` : toutes les séances passent `validateWorkout` et chaque bloc a
     `pct` entier entre 30 et 150 ; un bloc sans `pct` est refusé.
 - [ ] **Step 2 :** `node --test tests/` → les nouveaux tests échouent (module absent).
-- [ ] **Step 3 : code.** Pourcentages (`b(min, spm, knob, pct)`) :
-  - échauffements 22/4 → 55 ; retours au calme 20/3 → 50 ; récupérations 22/4 et 24/4 → 55 ;
+- [ ] **Step 3 : code.** Molette par séance : cardio et endurance 5, musculation 8. Pourcentages
+  (`b(min, spm, pct)`) :
+  - échauffements 22 coups → 55 ; retours au calme 20 → 50 ; récupérations 22 et 24 → 55 ;
   - pyramide-cadence : 25 → 75, 30 → 90, 35 → 115, le bloc de 3 min à 30 → 90 ;
-  - fractionné : 32/6 → 110 ; long-régulier : 24/5 → 70 ; paliers : 24/5 → 75, 27/5 → 85 ;
-  - force-lente : 20/9 → 95 ; pyramide-résistance : molette 5 → 80, 6 → 85, 7 → 90, 8 → 95,
-    9 et 10 → 100.
-  - `validateWorkout` : `pct` entier 30–150 obligatoire, sauf `kind === 'test'` (voir Task 2).
+  - fractionné : 32 → 110 ; long-régulier : 24 → 70 ; paliers : 24 → 75, 27 → 85 ;
+  - force-lente : 6 × (2 min à 20 / 95, 1 min à 24 / 55) ;
+  - `pyramide-resistance` devient `pyramide-force`, « Pyramide de force » : échauffement, puis
+    blocs de 2 min à 20 coups à 80, 85, 90, 95, 100, 95, 90, 85, 80 % séparés de 30 s à 24 / 55,
+    retour au calme ; description « 2 minutes à 20 coups de plus en plus fort, puis retour. ».
+  - Descriptions qui citent la molette par bloc à réécrire (force-lente : « 6 fois 2 minutes lourdes à
+    20 coups. »).
+  - `validateWorkout` : `knob` de la séance entier 1–10 ; `pct` entier 30–150 obligatoire, sauf
+    `kind === 'test'` (voir Task 2).
 - [ ] **Step 4 :** `node --test tests/` → tout passe.
 - [ ] **Step 5 :** commit `feat(puissance): watts cibles par bloc et pourcentages des séances`.
 
@@ -92,8 +100,8 @@ est une séance par blocs (`kind: 'test'`) comme les autres.
   - `TEST_ID = 'test-puissance'`, `TEST_KNOB = 5`, `WARMUP = 180`, `START_WATTS = 50`,
     `STEP_WATTS = 15`, `STEP_SECONDS = 60`, `MAX_STEPS = 40`, `FTP_FACTOR = 0.75`.
   - `buildTestWorkout() -> Workout` : `{ id: TEST_ID, kind: 'test', name: 'Test de puissance',
-    family: 'test', level: 'moyen', description, blocks }` ; bloc 0 = `{ seconds: 180, spm: null,
-    knob: 5, watts: null, pct: null }`, puis 40 paliers `{ seconds: 60, spm: null, knob: 5,
+    family: 'test', level: 'moyen', knob: 5, description, blocks }` ; bloc 0 = `{ seconds: 180,
+    spm: null, watts: null, pct: null }`, puis 40 paliers `{ seconds: 60, spm: null,
     watts: 50 + 15 * i, pct: null }`.
   - `shouldStopTest(w, samples, t, since) -> boolean`. `samples = [{ t, power }]` en temps actif
     (secondes sans données absentes), `since` = temps actif de la dernière reprise (ou du départ).
@@ -185,10 +193,11 @@ est une séance par blocs (`kind: 'test'`) comme les autres.
 - `new Coach(workout, { speak, random, startAt, ftp = null })`.
 - `update(t, strokeRate, power = null)` (les appels actuels à 2 arguments restent valides).
 - `resume()` vide aussi les fenêtres de mesure.
+- Molette : dite une seule fois, au départ : `C'est parti : ${name}, ${min} minutes. Règle la molette
+  sur ${knob}. ` + phrase du bloc 0. `blockPhrase` et « soon » ne parlent plus de molette.
 - `blockPhrase(i)` : séance normale avec watts → ajoute `, ${watts} watts` après la cadence. Test :
-  bloc 0 → « Échauffement 3 minutes, molette sur 5, rame à ton aise » ; palier i →
-  `Palier ${i} : ${watts} watts`.
-- Test : départ « C'est parti : test de puissance. » + phrase du bloc 0 ; « soon » →
+  bloc 0 → « Échauffement 3 minutes, rame à ton aise » ; palier i → `Palier ${i} : ${watts} watts`.
+- Test : départ « C'est parti : test de puissance. Règle la molette sur 5. » + phrase du bloc 0 ; « soon » →
   `Dans 10 secondes : ${watts} watts` ; pas de « half », « lastMinute », ni rappels de cadence ou
   de puissance. Nouvelle méthode `testEnd()` → « Test terminé, bravo ! » (urgent).
 - Rappel de puissance (séances non test, `ftp` connu) : mêmes règles de temps que la cadence
@@ -199,7 +208,9 @@ est une séance par blocs (`kind: 'test'`) comme les autres.
 - [ ] **Step 1 : tests** : annonce d'un bloc avec watts (ftp 150, fractionné, bloc 2 → contient
   « 165 watts ») ; sans ftp, phrase inchangée (test existant) ; rappel « Pousse plus fort, vise 165
   watts » à 140 W en cadence correcte, et pas de rappel de cadence dans les 30 s qui suivent ;
-  test : annonce « Palier 3 : 80 watts » à t = 300, aucun « Mi-séance », aucun rappel à 0 W.
+  test : annonce « Palier 3 : 80 watts » à t = 300, aucun « Mi-séance », aucun rappel à 0 W ;
+  départ contient « Règle la molette sur 5 » et aucune annonce de bloc ne contient « molette »
+  (adapter les anciens tests qui l'attendaient aux changements de bloc).
 - [ ] **Step 2 :** échec. **Step 3 :** code. **Step 4 :** tout passe (anciens tests compris).
 - [ ] **Step 5 :** commit `feat(coach): watts cibles annoncés et rappels de puissance`.
 
@@ -252,7 +263,9 @@ est une séance par blocs (`kind: 'test'`) comme les autres.
 - [ ] **Step 2 :** affichage : profil testé → deux bandes, la bande de cadence plus basse (régler les
   hauteurs pour 412 × 780 et 844 × 390) ; test → bande de puissance seule (pas de bande de cadence)
   avec échelle `powerScale(null)` ; sans profil testé → bande de cadence seule comme aujourd'hui.
-  `#g-now` / `#g-next` ajoutent « · 165 W » ; en test : « Palier 3 · 80 W · molette 5 ».
+  `#g-now` / `#g-next` : plus de molette, ajoutent « · 165 W » ; en test : « Palier 3 · 80 W ».
+  La molette de la séance s'affiche une fois, sous le temps restant (« molette 5 »), et sur la carte
+  de la séance ; plus de « molette N » dans les blocs de la bande ni dans la mini-barre des cartes.
 - [ ] **Step 3 :** `recordCadence` devient `recordSample(t, spm, power)` (rien d'enregistré si pas
   de données fraîches) ; le chrono passe `power` au coach ; case Watts colorée (`in` / `out`) quand le
   bloc a une cible ; `targetSpm()` renvoie `null` si `block.spm` est `null` (métronome muet).
