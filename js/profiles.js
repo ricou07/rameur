@@ -30,7 +30,9 @@ export function createProfile(data, name, now) {
   const clean = String(name ?? '').trim().slice(0, MAX_NAME);
   if (!clean) throw new Error('Prénom manquant');
   if (data.list.some((p) => p.name.toLowerCase() === clean.toLowerCase())) throw new Error('Ce prénom existe déjà');
-  const profile = { id: `p${now}`, name: clean, createdAt: now, ftp: null, test: null, history: [] };
+  let n = now;
+  while (findProfile(data, `p${n}`)) n++;
+  const profile = { id: `p${n}`, name: clean, createdAt: now, ftp: null, test: null, history: [] };
   return { data: { activeId: profile.id, list: [...data.list, profile] }, profile };
 }
 

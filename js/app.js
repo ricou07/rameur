@@ -11,6 +11,12 @@ import { Coach } from './coach.js';
 import { createVoice } from './voice.js';
 import { createMetronome } from './metronome.js';
 import { HeartRateConnection } from './hr.js';
+import {
+  loadProfiles, saveProfiles, createProfile, activeProfile, findProfile, setActive, deleteProfile,
+  recordTest, recordAdjust,
+} from './profiles.js';
+import { TEST_ID, shouldStopTest, analyzeTest } from './powertest.js';
+import { blockWatts, powerScale, powerHeightPct, powerPaths, inPowerTarget, wattsRange, adjustReference } from './power.js';
 
 const SAVE_KEY = 'seance_en_cours';
 const PROG_KEY = 'seance_programme';
@@ -32,6 +38,7 @@ let live = {};            // dernières valeurs reçues, affichées même avant 
 let previousScreen = 'screen-connect';
 let selectedId = 'libre'; // séance choisie dans la liste
 let guided = null;        // { workout, coach } pendant une séance guidée
+let profiles = loadProfiles(localStorage);   // { activeId, list }
 const voice = createVoice(localStorage);
 const metro = createMetronome(localStorage);
 
@@ -135,15 +142,22 @@ function render() {
 function renderPicker() {
   const card = (id, title, meta, mini = '') => `<button class="wcard${id === selectedId ? ' sel' : ''}" data-id="${id}">
       <span class="wtitle">${title}</span><span class="wmeta">${meta}</span>${mini}</button>`;
-  let html = `<div class="cards">${card('libre', 'Séance libre', 'Sans programme : tu rames à ton rythme.')}</div>`;
+  const profile = currentProfile();
+  const ftp = profile?.ftp ?? null;
+  let html = `<div class="cards">${card('libre', 'Séance libre', 'Sans programme : tu rames à ton rythme.')}`;
+  if ((profile && !ftp) || selectedId === TEST_ID) {
+    html += card(TEST_ID, 'Test de puissance', `Environ 15 min · molette 5 · une seule fois, pour avoir tes watts cibles.`);
+  }
+  html += '</div>';
   for (const f of listByFamily()) {
     if (!f.workouts.length) continue;
     html += `<div class="family"><h3>${f.label}</h3><div class="cards">`;
     for (const w of f.workouts) {
       const total = workoutSeconds(w);
+      const range = wattsRange(w, ftp);
       const mini = `<span class="mini">${w.blocks.map((b) => `<span style="flex:${b.seconds} 1 0;height:${barHeight(b.spm)}%"></span>`).join('')}</span>`;
       html += card(w.id, `${w.name}<span class="lvl ${w.level}">${LEVELS[w.level]}</span>`,
-        `${Math.round(total / 60)} min · ${w.description}`, mini);
+        `${Math.round(total / 60)} min · molette ${w.knob}${range ? ` · ${range}` : ''} · ${w.description}`, mini);
     }
     html += '</div></div>';
   }
@@ -554,6 +568,101 @@ $('btn-new').addEventListener('click', () => {
   show('screen-connect');
 });
 
+// ---------- profils ----------
+
+function currentProfile() {
+  return activeProfile(profiles);
+}
+
+function setProfiles(data) {
+  profiles = data;
+  saveProfiles(localStorage, profiles);
+  renderProfileButton();
+  renderPicker();
+}
+
+function renderProfileButton() {
+  const p = currentProfile();
+  $('btn-profile').textContent = `👤 ${p ? p.name : 'Profil'}`;
+}
+
+const fmtDate = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+function renderProfile() {
+  const active = currentProfile();
+  $('profile-list').innerHTML = profiles.list.map((p) => `<button data-id="${p.id}" class="${p.id === active?.id ? 'sel' : ''}">`
+    + `<span></span><small>${p.ftp ? `${p.ftp} W` : 'pas encore testé'}</small></button>`).join('');
+  [...$('profile-list').children].forEach((btn, i) => { btn.firstChild.textContent = profiles.list[i].name; });
+  $('profile-detail').hidden = !active;
+  if (!active) return;
+  $('p-ref').textContent = active.ftp ? `Puissance de référence : ${active.ftp} W` : 'Pas encore testé';
+  $('p-test').textContent = active.test
+    ? `Test du ${fmtDate(active.test.date)} : meilleure minute ${active.test.bestMinuteWatts} W, ${active.test.steps} paliers.`
+    : 'Fais le test de puissance pour avoir tes watts cibles.';
+  $('p-history').innerHTML = active.history.slice(-5).reverse().map((h) => `<li>${fmtDate(h.date)} : `
+    + (h.reason === 'test' ? `test, ${h.to} W` : `ajustement ${h.from} → ${h.to} W`) + '</li>').join('');
+  $('btn-test').textContent = active.ftp ? 'Refaire le test' : 'Faire le test de puissance';
+  $('btn-test').className = active.ftp ? 'big' : 'primary big';
+  $('p-test-hint').hidden = !!active.ftp;
+}
+
+function openProfile() {
+  if (currentScreen() !== 'screen-profile') previousScreen = currentScreen();
+  $('profile-err').hidden = true;
+  renderProfile();
+  show('screen-profile');
+}
+
+function leaveProfile() {
+  if (previousScreen === 'screen-summary' && session) showSummary();
+  else show(previousScreen === 'screen-settings' || previousScreen === 'screen-profile' ? 'screen-connect' : previousScreen);
+  if (currentScreen() === 'screen-live') render();
+}
+
+$('btn-profile').addEventListener('click', () => {
+  if (session && session.state !== 'finished') return;   // pas de changement de rameur en pleine séance
+  openProfile();
+});
+
+$('profile-list').addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  setProfiles(setActive(profiles, btn.dataset.id));
+  renderProfile();
+});
+
+$('btn-add-profile').addEventListener('click', () => {
+  try {
+    const { data } = createProfile(profiles, $('profile-name').value, Date.now());
+    $('profile-name').value = '';
+    $('profile-err').hidden = true;
+    setProfiles(data);
+  } catch (e) {
+    $('profile-err').textContent = e.message;
+    $('profile-err').hidden = false;
+  }
+  renderProfile();
+});
+
+$('profile-name').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') $('btn-add-profile').click();
+});
+
+$('btn-delete-profile').addEventListener('click', () => {
+  const p = currentProfile();
+  if (!p || !confirm(`Supprimer le profil de ${p.name} et son test ?`)) return;
+  setProfiles(deleteProfile(profiles, p.id));
+  renderProfile();
+});
+
+$('btn-test').addEventListener('click', () => {
+  selectedId = TEST_ID;
+  renderPicker();
+  leaveProfile();
+});
+
+$('btn-profile-back').addEventListener('click', leaveProfile);
+
 // ---------- réglages Strava ----------
 
 function redirectUri() {
@@ -623,6 +732,7 @@ async function handleOAuthReturn() {
 
 async function init() {
   renderHr();
+  renderProfileButton();
   renderPicker();
   renderVoiceButton();
   if (/SamsungBrowser/i.test(navigator.userAgent)) {
@@ -645,6 +755,8 @@ async function init() {
     } else {
       offerResume(saved);
     }
+  } else if (!profiles.list.length && !oauth) {
+    openProfile();   // premier lancement : « Qui rame ? »
   }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

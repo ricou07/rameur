@@ -13,6 +13,7 @@
 <body>
   <header>
     <h1>Rameur</h1>
+    <button id="btn-profile" class="pill profile">👤 Profil</button>
     <span id="ble-status" class="pill">non connecté</span>
     <button id="btn-hr" class="icon hr" aria-label="Fréquence cardiaque" title="Montre / cardio">❤</button>
     <button id="btn-metro" class="icon" aria-label="Métronome" title="Métronome">🥁</button>
@@ -122,6 +123,27 @@
     <div class="row">
       <button id="btn-new" class="primary big">Nouvelle séance</button>
     </div>
+  </section>
+
+  <!-- Profils -->
+  <section id="screen-profile" class="screen" hidden>
+    <h2>Qui rame ?</h2>
+    <div id="profile-list" class="plist"></div>
+    <div id="profile-detail" class="card" hidden>
+      <p id="p-ref" class="p-ref"></p>
+      <p id="p-test" class="hint"></p>
+      <ul id="p-history" class="hint"></ul>
+      <button id="btn-test" class="primary big">Faire le test de puissance</button>
+      <p id="p-test-hint" class="hint">Environ 15 minutes, une seule fois : 3 minutes d'échauffement, puis la cible
+        monte de 15 watts chaque minute jusqu'à ce que tu ne puisses plus la tenir. L'appli en tire tes watts cibles.</p>
+      <button id="btn-delete-profile" class="link">Supprimer ce profil</button>
+    </div>
+    <label class="field">Nouveau rameur
+      <input id="profile-name" maxlength="30" autocomplete="off" placeholder="Prénom">
+    </label>
+    <div class="row"><button id="btn-add-profile">Ajouter</button></div>
+    <p id="profile-err" class="warn" hidden></p>
+    <div class="row"><button id="btn-profile-back" class="primary big">Ramer</button></div>
   </section>
 
   <!-- Réglages -->

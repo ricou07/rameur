@@ -63,3 +63,10 @@ test('id inconnu et stockage abîmé ne cassent rien', () => {
   assert.deepEqual(loadProfiles({ getItem() { throw new Error('bloqué'); } }), empty);
   saveProfiles({ setItem() { throw new Error('plein'); } }, data);   // ne lève pas
 });
+
+test('deux profils créés au même instant ont des id différents', () => {
+  let { data } = createProfile(empty, 'Léa', 5);
+  ({ data } = createProfile(data, 'Tom', 5));
+  ({ data } = createProfile(data, 'Papa', 5));
+  assert.equal(new Set(data.list.map((p) => p.id)).size, 3);
+});
