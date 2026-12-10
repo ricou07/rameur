@@ -176,3 +176,14 @@ test('test de puissance : préparation, paliers en watts, pas de rappels ni de m
   assert.ok(!x.some((t) => /Mi-séance|vise|molette sur 5 et/.test(t) && t !== x[0]));
   assert.equal(x[x.length - 1], 'Test terminé, bravo !');
 });
+
+test('test de puissance : la voix signale la liaison perdue puis retrouvée, une fois chacune', () => {
+  const s = spy();
+  const c = new Coach(buildTestWorkout(), { speak: s.speak, random: () => 0, startAt: 0 });
+  for (let t = 1; t <= 20; t++) c.update(t, 26, 60);
+  for (let t = 21; t <= 30; t++) c.update(t, null, null);
+  for (let t = 31; t <= 35; t++) c.update(t, 26, 60);
+  const x = s.texts();
+  assert.equal(x.filter((t) => t.startsWith('Liaison perdue')).length, 1);
+  assert.equal(x.filter((t) => t.startsWith('Liaison retrouvée')).length, 1);
+});

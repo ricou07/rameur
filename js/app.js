@@ -155,7 +155,8 @@ function renderPicker() {
   const profile = currentProfile();
   const ftp = profile?.ftp ?? null;
   let html = `<div class="cards">${card('libre', 'Séance libre', 'Sans programme : tu rames à ton rythme.')}`;
-  if ((profile && !ftp) || selectedId === TEST_ID) {
+  if (!profile && selectedId === TEST_ID) selectedId = 'libre';   // pas de test sans profil où l'enregistrer
+  if (profile && (!ftp || selectedId === TEST_ID)) {
     html += card(TEST_ID, 'Test de puissance', `Environ 15 min · molette 5 · une seule fois, pour avoir tes watts cibles.`);
   }
   html += '</div>';
@@ -286,8 +287,9 @@ function animateFigure() {
 // Enregistre la seconde écoulée dans le bloc en cours (appelé par le chrono ; rien sans données).
 function recordSample(t, spm, power) {
   const p = positionAt(guided.workout, t);
-  if (p.done || spm == null) return;
-  guided.history[p.index].push({ x: p.blockElapsed, spm, power: power ?? 0 });
+  const h = guided.history[p.index];
+  if (p.done || spm == null || h.at(-1)?.x === p.blockElapsed) return;   // une mesure par seconde
+  h.push({ x: p.blockElapsed, spm, power: power ?? 0 });
 }
 
 // Échantillons en temps actif de toute la séance, pour le test de puissance.
@@ -818,6 +820,7 @@ $('btn-delete-profile').addEventListener('click', () => {
 
 $('btn-test').addEventListener('click', () => {
   selectedId = TEST_ID;
+  $('btn-start').textContent = 'Préparer la séance';
   renderPicker();
   leaveProfile();
 });

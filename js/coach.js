@@ -80,11 +80,24 @@ export class Coach {
     this.say(`${intro}. Règle la molette sur ${this.w.knob} et installe-toi.`, true);
   }
 
+  // Pendant le test, la liaison perdue est dite une fois, et son retour aussi.
+  watchLink(strokeRate) {
+    if (strokeRate == null && this.hadData && !this.lost) {
+      this.lost = true;
+      this.say('Liaison perdue avec le rameur, donne quelques coups pour le réveiller.', true);
+    } else if (strokeRate != null) {
+      if (this.lost) this.say('Liaison retrouvée, on continue.', true);
+      this.lost = false;
+      this.hadData = true;
+    }
+  }
+
   testEnd() {
     this.say('Test terminé, bravo !', true);
   }
 
   update(t, strokeRate, power = null) {
+    if (this.isTest) this.watchLink(strokeRate);
     if (t > this.last) {
       const evs = eventsBetween(this.w, this.last, t);
       this.last = t;

@@ -55,7 +55,10 @@ export function analyzeTest(w, samples, endT) {
     steps++;
     lastStepWatts = blk.watts;
   }
-  const s = samples.filter((x) => x.t >= WARMUP && x.t < endT).sort((a, b) => a.t - b.t);
+  // Une seule mesure par seconde (le chrono peut enregistrer deux fois la même seconde).
+  const byT = new Map();
+  for (const x of samples) if (x.t >= WARMUP && x.t < endT) byT.set(x.t, x);
+  const s = [...byT.values()].sort((a, b) => a.t - b.t);
   let best = null;
   let sum = 0;
   for (let i = 0; i < s.length; i++) {

@@ -46,3 +46,11 @@ test('analyzeTest : test incomplet', () => {
   const trous = ramp(0, 479, stepWatts).filter((s) => s.t % 60 >= 5);                 // jamais 60 s d'affilée
   assert.equal(analyzeTest(w, trous, 480), null);
 });
+
+test('analyzeTest : une seconde enregistrée deux fois ne fait pas rater le test', () => {
+  const s = ramp(0, 479, stepWatts);
+  const doubles = s.flatMap((x) => (x.t % 37 === 0 ? [x, { ...x }] : [x]));
+  const r = analyzeTest(w, doubles, 480);
+  assert.ok(r);
+  assert.equal(r.bestMinuteWatts, 110);
+});
