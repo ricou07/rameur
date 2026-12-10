@@ -1,13 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Coach, spokenDuration } from '../js/coach.js';
+import { findWorkout } from '../js/workouts.js';
+import { buildTestWorkout } from '../js/powertest.js';
 
 const w = {
   name: 'Essai',
+  knob: 5,
   blocks: [
-    { seconds: 300, spm: 24, knob: 4 },
-    { seconds: 120, spm: 30, knob: 4 },
-    { seconds: 120, spm: 20, knob: 8 },
+    { seconds: 300, spm: 24, pct: 70 },
+    { seconds: 120, spm: 30, pct: 90 },
+    { seconds: 120, spm: 20, pct: 50 },
   ],
 };
 
@@ -29,25 +32,28 @@ test('spokenDuration', () => {
   assert.equal(spokenDuration(45), '45 secondes');
 });
 
-test('le départ annonce la séance et la molette du premier bloc, en urgent', () => {
+test('préparation : la molette est dite une seule fois, avant le départ', () => {
+  const s = spy();
+  new Coach(w, { speak: s.speak }).prepare();
+  assert.deepEqual(s.said, [{ text: 'Essai, 9 minutes. Règle la molette sur 5 et installe-toi.', urgent: true }]);
+});
+
+test('le départ annonce le premier bloc, en urgent, sans parler de molette', () => {
   const s = spy();
   new Coach(w, { speak: s.speak }).update(0, 24);
   assert.equal(s.said.length, 1);
-  assert.match(s.said[0].text, /C'est parti : Essai, 9 minutes/);
-  assert.match(s.said[0].text, /Bloc 1 sur 3 : 5 minutes, 24 coups par minute, molette sur 4/);
+  assert.equal(s.said[0].text, "C'est parti ! Bloc 1 sur 3 : 5 minutes, 24 coups par minute");
   assert.equal(s.said[0].urgent, true);
 });
 
-test('changement de bloc : molette redite seulement si elle change', () => {
+test('changement de bloc : cadence annoncée, jamais la molette', () => {
   const s = spy();
   const c = new Coach(w, { speak: s.speak });
-  run(c, 0, 300, 24);
-  const bloc2 = s.texts().find((x) => x.startsWith('Bloc 2'));
-  assert.equal(bloc2, 'Bloc 2 sur 3 : 2 minutes, 30 coups par minute');
+  run(c, 0, 420, (t) => (t < 300 ? 24 : 30));
+  assert.ok(s.texts().includes('Bloc 2 sur 3 : 2 minutes, 30 coups par minute'));
   assert.ok(s.texts().includes('Dans 10 secondes : 30 coups'));
-  run(c, 301, 420, 30);
-  assert.ok(s.texts().includes('Bloc 3 sur 3 : 2 minutes, 20 coups par minute, molette sur 8'));
-  assert.ok(s.texts().includes('Dans 10 secondes : 20 coups, molette sur 8'));
+  assert.ok(s.texts().includes('Bloc 3 sur 3 : 2 minutes, 20 coups par minute'));
+  assert.ok(!s.texts().some((x) => /molette/.test(x)));
 });
 
 test('un grand saut ne dit que la dernière annonce de bloc', () => {
@@ -55,7 +61,7 @@ test('un grand saut ne dit que la dernière annonce de bloc', () => {
   const c = new Coach(w, { speak: s.speak, startAt: 0 });
   c.update(450, null);
   const blocs = s.texts().filter((x) => x.startsWith('Bloc') || x.startsWith('Dans 10'));
-  assert.deepEqual(blocs, ['Bloc 3 sur 3 : 2 minutes, 20 coups par minute, molette sur 8']);
+  assert.deepEqual(blocs, ['Bloc 3 sur 3 : 2 minutes, 20 coups par minute']);
 });
 
 test('reprise : startAt évite de rejouer les annonces passées', () => {
@@ -86,7 +92,7 @@ test('encouragement vers 60 s, jamais près d\'un changement de bloc', () => {
 
 test('deux encouragements de suite ne sont pas identiques', () => {
   const s = spy();
-  const c = new Coach({ name: 'L', blocks: [{ seconds: 1000, spm: 24, knob: 4 }] }, { speak: s.speak, random: () => 0 });
+  const c = new Coach({ name: 'L', knob: 5, blocks: [{ seconds: 1000, spm: 24, pct: 70 }] }, { speak: s.speak, random: () => 0 });
   run(c, 0, 200, 24);
   const enc = s.said.filter((x) => !x.urgent).map((x) => x.text).filter((x) => !/Mi-séance|Dernière/.test(x));
   assert.ok(enc.length >= 2);
@@ -128,4 +134,45 @@ test('pause, reprise et fin', () => {
   c.update(540, 20);
   assert.deepEqual(s.texts(), ['Pause', 'On repart', 'Séance terminée, bravo !']);
   assert.ok(s.said.every((x) => x.urgent));
+});
+
+const frac = findWorkout('fractionne-minute');
+
+test('avec une référence, les blocs annoncent leurs watts', () => {
+  const s = spy();
+  const c = new Coach(frac, { speak: s.speak, ftp: 150, random: () => 0 });
+  run(c, 0, 300, 22);
+  assert.ok(s.texts().includes('Bloc 2 sur 18 : 1 minute, 32 coups par minute, 165 watts'));
+});
+
+test('puissance trop basse : rappel en watts, qui compte aussi pour la cadence', () => {
+  const s = spy();
+  const c = new Coach(frac, { speak: s.speak, ftp: 150, random: () => 0 });
+  for (let t = 0; t < 300; t++) c.update(t, 22, 83);
+  for (let t = 300; t <= 320; t++) c.update(t, 32, 140);
+  assert.ok(s.texts().includes('Pousse plus fort, vise 165 watts'));
+  for (let t = 321; t <= 349; t++) c.update(t, 20, 140);
+  assert.ok(!s.texts().some((x) => x.startsWith('Un peu plus vite')));
+});
+
+test('puissance trop haute : Garde de la réserve', () => {
+  const s = spy();
+  const c = new Coach(frac, { speak: s.speak, ftp: 150, random: () => 0 });
+  for (let t = 0; t <= 40; t++) c.update(t, 22, 120);
+  assert.ok(s.texts().includes('Garde de la réserve, vise 83 watts'));
+});
+
+test('test de puissance : préparation, paliers en watts, pas de rappels ni de mi-séance', () => {
+  const s = spy();
+  const c = new Coach(buildTestWorkout(), { speak: s.speak, random: () => 0 });
+  c.prepare();
+  for (let t = 0; t <= 1300; t++) c.update(t, 26, 0);
+  c.testEnd();
+  const x = s.texts();
+  assert.equal(x[0], 'Test de puissance. Règle la molette sur 5 et installe-toi.');
+  assert.equal(x[1], "C'est parti ! Échauffement 3 minutes, rame à ton aise");
+  assert.ok(x.includes('Palier 3 : 80 watts'));
+  assert.ok(x.includes('Dans 10 secondes : 80 watts'));
+  assert.ok(!x.some((t) => /Mi-séance|vise|molette sur 5 et/.test(t) && t !== x[0]));
+  assert.equal(x[x.length - 1], 'Test terminé, bravo !');
 });
