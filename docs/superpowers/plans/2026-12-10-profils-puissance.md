@@ -193,11 +193,13 @@ est une séance par blocs (`kind: 'test'`) comme les autres.
 - `new Coach(workout, { speak, random, startAt, ftp = null })`.
 - `update(t, strokeRate, power = null)` (les appels actuels à 2 arguments restent valides).
 - `resume()` vide aussi les fenêtres de mesure.
-- Molette : dite une seule fois, au départ : `C'est parti : ${name}, ${min} minutes. Règle la molette
-  sur ${knob}. ` + phrase du bloc 0. `blockPhrase` et « soon » ne parlent plus de molette.
+- Molette : dite une seule fois, pendant la préparation (Task 7) par la nouvelle méthode
+  `prepare()` → `${name}, ${min} minutes. Règle la molette sur ${knob} et installe-toi.` (urgent).
+  Départ : `C'est parti ! ` + phrase du bloc 0. `blockPhrase` et « soon » ne parlent plus de molette.
 - `blockPhrase(i)` : séance normale avec watts → ajoute `, ${watts} watts` après la cadence. Test :
   bloc 0 → « Échauffement 3 minutes, rame à ton aise » ; palier i → `Palier ${i} : ${watts} watts`.
-- Test : départ « C'est parti : test de puissance. Règle la molette sur 5. » + phrase du bloc 0 ; « soon » →
+- Test : `prepare()` → « Test de puissance. Règle la molette sur 5 et installe-toi. » ; départ
+  « C'est parti ! » + phrase du bloc 0 ; « soon » →
   `Dans 10 secondes : ${watts} watts` ; pas de « half », « lastMinute », ni rappels de cadence ou
   de puissance. Nouvelle méthode `testEnd()` → « Test terminé, bravo ! » (urgent).
 - Rappel de puissance (séances non test, `ftp` connu) : mêmes règles de temps que la cadence
@@ -209,7 +211,7 @@ est une séance par blocs (`kind: 'test'`) comme les autres.
   « 165 watts ») ; sans ftp, phrase inchangée (test existant) ; rappel « Pousse plus fort, vise 165
   watts » à 140 W en cadence correcte, et pas de rappel de cadence dans les 30 s qui suivent ;
   test : annonce « Palier 3 : 80 watts » à t = 300, aucun « Mi-séance », aucun rappel à 0 W ;
-  départ contient « Règle la molette sur 5 » et aucune annonce de bloc ne contient « molette »
+  `prepare()` contient « Règle la molette sur 5 » et aucune autre annonce ne contient « molette »
   (adapter les anciens tests qui l'attendaient aux changements de bloc).
 - [ ] **Step 2 :** échec. **Step 3 :** code. **Step 4 :** tout passe (anciens tests compris).
 - [ ] **Step 5 :** commit `feat(coach): watts cibles annoncés et rappels de puissance`.
@@ -276,11 +278,20 @@ est une séance par blocs (`kind: 'test'`) comme les autres.
 - [ ] **Step 5 :** sauvegarde : à chaque `save()`, `seance_courbes` = `history` et `seance_profil` =
   `{ profileId, ftp }` (écrit au départ) ; à la reprise après rechargement, `startGuided` les relit
   (absents ou illisibles → courbes vides, ftp du profil actif).
-- [ ] **Step 6 : vérif navigateur** avec le faux rameur (puissance réglable par une variable de la
+- [ ] **Step 6 : préparation.** Toucher une carte de séance guidée (ou « Faire le test ») ne lance
+  rien : `startGuided(workout, -1)` affiche bandes et bonhomme à t = 0 (`session` reste `null`),
+  `coach.prepare()` est dit, et `#g-ready` (calque par-dessus `#guide`, fond semi-transparent) montre
+  « Règle la molette sur N et installe-toi », un gros bouton `#btn-go` « Démarrer » et un lien
+  `#btn-change` « Changer de séance » (remet `guided = null`, réaffiche la liste). Les boutons
+  « Démarrer la séance » / « Pause » / « Terminer » sont cachés pendant la préparation. `#btn-go` fait
+  ce que fait aujourd'hui `#btn-start` pour une séance guidée (session, chrono, `coach.update(0)`,
+  métronome) puis cache `#g-ready`. Séance libre : « Démarrer » comme aujourd'hui. Rechargement
+  pendant la préparation : rien à reprendre (retour à la liste).
+- [ ] **Step 7 : vérif navigateur** avec le faux rameur (puissance réglable par une variable de la
   page) : séance ciblée avec profil testé à 150 W → deux bandes, courbe verte puis rouge, voix ;
   test → palier qui monte, arrêt quand la puissance reste basse ; rechargement en plein test →
   reprise au bon palier avec les courbes ; tout tient à 412 × 780 et 844 × 390.
-- [ ] **Step 7 :** commit `feat(seances): bande de puissance, test guidé à l'écran`.
+- [ ] **Step 8 :** commit `feat(seances): bande de puissance, préparation avant départ, test guidé`.
 
 ### Task 8 : résultat en fin de séance, publication
 

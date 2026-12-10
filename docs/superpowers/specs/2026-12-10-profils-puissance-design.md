@@ -97,6 +97,16 @@ la cadence.
 - « Force lente » : molette 8, 6 × (2 min à 20 coups / 95 %, 1 min à 24 coups / 55 %).
 - Blocs de force (exclus de l'ajustement) : séance à molette ≥ 8 ou bloc à 22 coups ou moins.
 
+## Préparation avant le départ (demande de l'utilisateur, 2026-12-10)
+
+- Choisir une séance (ou le test) ne la lance pas. L'écran de séance s'affiche **en préparation** :
+  bandes au temps 0, bonhomme immobile, et par-dessus un **gros bouton « Démarrer »** avec la
+  consigne « Règle la molette sur N et installe-toi ». La voix dit cette consigne une fois.
+- Un petit lien « Changer de séance » ramène à la liste. Rien n'est enregistré tant qu'on n'a pas
+  touché « Démarrer » (pas de chrono, pas de sauvegarde, pas de métronome).
+- « Démarrer » lance la séance : chrono, métronome, annonce de départ et du premier bloc (sans
+  répéter la molette). La séance libre garde son fonctionnement actuel.
+
 ## Séances ciblées
 
 - Chaque bloc des séances gagne `pct` (pourcentage de la référence, 30–150). Watts cibles =
