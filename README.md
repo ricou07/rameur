@@ -77,3 +77,16 @@ servie à `https://<pseudo>.github.io/<dépôt>/`.
 - Tests : `npm test` (Node 18 ou plus récent, aucune dépendance).
 - Serveur local : `node tools/serve.js` puis <http://localhost:8090/> (le Bluetooth est
   autorisé sur `localhost`).
+
+## Profils et test de puissance
+
+- Chaque personne crée son profil sur son téléphone (bouton 👤 en haut). Plusieurs profils peuvent
+  partager un téléphone. Les profils restent dans le navigateur : un téléphone effacé les perd.
+- **Test de puissance** (une fois, environ 15 min, molette 5) : 3 min d'échauffement, puis la cible
+  monte de 15 W chaque minute jusqu'à ce qu'on ne la tienne plus 15 secondes. La référence vaut
+  75 % de la meilleure minute.
+- Avec un profil testé, chaque bloc a une cible en watts (pourcentage de la référence, champ `pct`
+  des blocs dans `js/workouts.js`) : bande de puissance au-dessus de la bande de cadence, voix en watts.
+- Après chaque séance ciblée d'au moins 10 min, la référence monte ou baisse de 2 % au plus selon
+  les blocs durs (≥ 95 %, hors musculation). L'écran de fin l'indique.
+- Une seule molette par séance (champ `knob` de la séance), dite avant le gros bouton « Démarrer ».

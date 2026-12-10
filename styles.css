@@ -271,3 +271,5 @@ button.pill.profile { cursor: pointer; font-weight: 600; max-width: 40vw; overfl
   #guide.two #g-pband { height: 22vh; }
   #guide.two #g-band { height: 11vh; }
 }
+.s-ref { font-size: 1.25rem; font-weight: 700; color: #6be38f; margin: 8px 0 4px; }
+.col.free path.ko { fill: #8a93a6; }   /* sans cible (échauffement du test) : ni vert ni rouge */

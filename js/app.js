@@ -144,6 +144,7 @@ function render() {
   $('btn-pause').hidden = state === 'idle';
   $('btn-pause').textContent = state === 'paused' ? 'Reprendre' : 'Pause';
   $('btn-finish').hidden = state === 'idle';
+  $('btn-finish').textContent = guided?.workout.kind === 'test' ? "J'arrête" : 'Terminer';
 }
 
 // ---------- séances guidées ----------
@@ -207,7 +208,7 @@ function startGuided(workout, startAt, { ftp = null, profileId = null, history =
   buildBand($('g-band'), workout.blocks, (b) => ({ h: b.spm ? heightPct(b.spm) : 0, text: b.spm ? `${b.spm} cps/min` : '' }));
   buildBand($('g-pband'), workout.blocks, (b) => {
     const w = blockWatts(b, ftp);
-    return w == null ? { h: 20, text: 'Échauffement' } : { h: powerHeightPct(w, scale), text: `${w} W` };
+    return w == null ? { h: 20, text: 'Échauffement', free: true } : { h: powerHeightPct(w, scale), text: `${w} W` };
   });
   $('g-pband').hidden = !guided.power;
   $('g-band').hidden = !guided.cadence;
@@ -218,8 +219,8 @@ function startGuided(workout, startAt, { ftp = null, profileId = null, history =
 
 function buildBand(el, blocks, shape) {
   el.innerHTML = '<div class="track">' + blocks.map((b) => {
-    const { h, text } = shape(b);
-    return `<div class="col" style="flex:${b.seconds} 1 0"><div class="shape" style="height:${h}%"></div>`
+    const { h, text, free } = shape(b);
+    return `<div class="col${free ? ' free' : ''}" style="flex:${b.seconds} 1 0"><div class="shape" style="height:${h}%"></div>`
       + `<svg viewBox="0 0 ${b.seconds} 100" preserveAspectRatio="none"><path class="ok"/><path class="ko"/></svg>`
       + `<div class="lbl" style="height:${h}%"><span class="big"></span><span class="spm">${text}</span></div>`
       + '<div class="cursor"></div></div>';
@@ -549,14 +550,35 @@ $('btn-pause').addEventListener('click', () => {
 });
 
 $('btn-finish').addEventListener('click', () => {
-  if (!confirm('Terminer la séance ?')) return;
+  if (!confirm(guided?.workout.kind === 'test' ? 'Arrêter le test ?' : 'Terminer la séance ?')) return;
   finishSession(Date.now());
 });
+
+// Fin d'une séance guidée : résultat du test ou ajustement de la référence du profil de départ.
+function concludeProfile(t) {
+  if (!guided?.profileId || !findProfile(profiles, guided.profileId)) return null;
+  const { workout, profileId, ftp } = guided;
+  const date = new Date().toISOString();
+  if (workout.kind === 'test') {
+    const r = analyzeTest(workout, allSamples(), t);
+    if (!r) return { kind: 'incomplet' };
+    setProfiles(recordTest(profiles, profileId, r, date));
+    return { kind: 'test', to: r.ftp };
+  }
+  if (!ftp || t < 600) return null;
+  const to = adjustReference(workout, ftp, guided.history, t);
+  if (to == null) return { kind: 'stable', to: ftp };
+  setProfiles(recordAdjust(profiles, profileId, to, date));
+  return { kind: 'ajustement', from: ftp, to };
+}
 
 function finishSession(now) {
   clearInterval(timer);
   session.finish(now);
+  const bilan = guided ? concludeProfile(session.activeSeconds) : null;
+  if (bilan) safeStorage(() => localStorage.setItem(BILAN_KEY, JSON.stringify(bilan)));
   save();
+  $('g-ready').hidden = true;
   releaseAwake();
   conn.disconnect();
   metro.stop();
@@ -585,14 +607,7 @@ function offerResume(saved) {
     }
     session = saved;
     $('resume-box').hidden = true;
-    const w = findWorkout(safeStorage(() => localStorage.getItem(PROG_KEY)));
-    if (w) {
-      const prof = readJson(PROFILE_KEY);
-      startGuided(w, saved.activeSeconds, {
-        ftp: w.kind === 'test' ? null : (prof?.ftp ?? null),
-        profileId: prof?.profileId ?? null,
-        history: readJson(CURVES_KEY),
-      });
+    if (restoreGuided(saved)) {
       guided.coach.update(saved.activeSeconds, null);
       metro.start(targetSpm);
     }
@@ -603,8 +618,22 @@ function offerResume(saved) {
   $('btn-finish-saved').onclick = () => {
     session = saved;
     $('resume-box').hidden = true;
+    restoreGuided(saved);   // pour garder le résultat d'un test ou l'ajustement
     finishSession(saved.lastNow ?? Date.now());
   };
+  return true;
+}
+
+// Séance guidée sauvegardée : programme, profil de départ et courbes.
+function restoreGuided(saved) {
+  const w = findWorkout(safeStorage(() => localStorage.getItem(PROG_KEY)));
+  if (!w) return false;
+  const prof = readJson(PROFILE_KEY);
+  startGuided(w, saved.activeSeconds, {
+    ftp: w.kind === 'test' ? null : (prof?.ftp ?? null),
+    profileId: prof?.profileId ?? null,
+    history: readJson(CURVES_KEY),
+  });
   return true;
 }
 
@@ -620,6 +649,15 @@ function showSummary() {
   $('s-energy').textContent = `${Math.round(s.energy)} kcal`;
   $('s-hr-row').hidden = s.maxHeartRate === 0;
   $('s-hr').textContent = `${s.maxHeartRate} bpm`;
+  const bilan = readJson(BILAN_KEY);
+  const ref = {
+    test: () => `Ta puissance de référence : ${bilan.to} W`,
+    ajustement: () => `Ta référence passe de ${bilan.from} à ${bilan.to} W`,
+    incomplet: () => 'Test incomplet : refais-le quand tu veux.',
+    stable: () => `Référence inchangée : ${bilan.to} W`,
+  }[bilan?.kind];
+  $('s-ref').hidden = !ref;
+  $('s-ref').textContent = ref ? ref() : '';
   const direct = isConnected(localStorage);
   $('name-field').hidden = !direct;            // en import manuel, le nom se saisit sur Strava
   $('strava-msg').textContent = '';
