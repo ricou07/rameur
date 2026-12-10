@@ -17,7 +17,7 @@ test('inPowerTarget : à 5 % près', () => {
 
 test('powerScale et powerHeightPct : 150 % de la référence en haut, borné', () => {
   assert.equal(powerScale(150), 225);
-  assert.equal(powerScale(null), 400);
+  assert.equal(powerScale(null), 250);
   assert.equal(powerHeightPct(225, 225), 100);
   assert.equal(powerHeightPct(450, 225), 100);
   assert.equal(powerHeightPct(0, 225), 0);

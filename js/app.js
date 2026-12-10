@@ -20,6 +20,9 @@ import { blockWatts, powerScale, powerHeightPct, powerPaths, inPowerTarget, watt
 
 const SAVE_KEY = 'seance_en_cours';
 const PROG_KEY = 'seance_programme';
+const CURVES_KEY = 'seance_courbes';   // courbes de la séance guidée en cours
+const PROFILE_KEY = 'seance_profil';   // { profileId, ftp } au départ de la séance
+const BILAN_KEY = 'seance_bilan';      // résultat du test ou ajustement, pour l'écran de fin
 const AIDE_LISTE_VIDE = `Aucun appareil choisi. Si la liste était vide, vérifie :
 • la localisation (GPS) de l'appareil est activée ;
 • Chrome a l'autorisation « Appareils à proximité » et « Position »
@@ -48,7 +51,7 @@ const metro = createMetronome(localStorage);
 function targetSpm() {
   if (!guided || session?.state !== 'running') return null;
   const p = positionAt(guided.workout, session.activeSeconds);
-  if (p.done) return null;
+  if (p.done || p.block.spm == null) return null;
   if (guided.rampIndex !== p.index) {
     guided.rampIndex = p.index;
     const fresh = session.lastDataAt != null && Date.now() - session.lastDataAt < 5000;
@@ -85,11 +88,16 @@ function safeStorage(fn, fallback = null) {
 
 function save() {
   if (session) safeStorage(() => localStorage.setItem(SAVE_KEY, JSON.stringify(session)));
+  if (session && guided) safeStorage(() => localStorage.setItem(CURVES_KEY, JSON.stringify(guided.history)));
+}
+
+function readJson(key) {
+  return safeStorage(() => JSON.parse(localStorage.getItem(key)));
 }
 
 function clearSaved() {
   safeStorage(() => localStorage.removeItem(SAVE_KEY));
-  safeStorage(() => localStorage.removeItem(PROG_KEY));
+  for (const k of [PROG_KEY, CURVES_KEY, PROFILE_KEY, BILAN_KEY]) safeStorage(() => localStorage.removeItem(k));
 }
 
 function loadSaved() {
@@ -126,12 +134,13 @@ function render() {
     $('v-hr').textContent = c.heartRate;
   }
   const state = session?.state ?? 'idle';
-  $('picker').hidden = state !== 'idle';
+  $('picker').hidden = state !== 'idle' || !!guided;
   $('guide').hidden = !guided;
+  $('g-ready').hidden = !guided?.ready;
   $('screen-live').classList.toggle('guided', !!guided);
-  if (guided) renderGuide(c.strokeRate || 0);
-  else $('v-spm').className = 'value';
-  $('btn-start').hidden = state !== 'idle';
+  if (guided) renderGuide(c.strokeRate || 0, c.power || 0);
+  else { $('v-spm').className = 'value'; $('v-power').className = 'value'; }
+  $('btn-start').hidden = state !== 'idle' || !!guided;
   $('btn-pause').hidden = state === 'idle';
   $('btn-pause').textContent = state === 'paused' ? 'Reprendre' : 'Pause';
   $('btn-finish').hidden = state === 'idle';
@@ -173,24 +182,66 @@ $('picker-list').addEventListener('click', (e) => {
   if (!btn) return;
   selectedId = btn.dataset.id;
   for (const b of document.querySelectorAll('.wcard')) b.classList.toggle('sel', b === btn);
-  $('btn-start').textContent = selectedId === 'libre' ? 'Démarrer' : 'Démarrer la séance';
+  $('btn-start').textContent = selectedId === 'libre' ? 'Démarrer' : 'Préparer la séance';
+  if (selectedId !== 'libre') enterPrep(findWorkout(selectedId));
 });
 
-function startGuided(workout, startAt) {
+// Prépare l'affichage d'une séance guidée. opts : { ftp, profileId, history } (reprise après rechargement).
+function startGuided(workout, startAt, { ftp = null, profileId = null, history = null } = {}) {
+  const isTest = workout.kind === 'test';
   guided = {
     workout,
-    coach: new Coach(workout, { speak: voice.speak, startAt }),
-    history: workout.blocks.map(() => []),   // cadence seconde par seconde, par bloc
+    ftp,
+    profileId,
+    since: Math.max(startAt, 0),
+    ready: false,
+    coach: new Coach(workout, { speak: voice.speak, startAt, ftp }),
+    // { x, spm, power } seconde par seconde, par bloc
+    history: Array.isArray(history) && history.length === workout.blocks.length ? history : workout.blocks.map(() => []),
+    power: isTest || ftp != null,     // bande de puissance
+    cadence: !isTest,                 // bande de cadence
   };
+  const scale = powerScale(isTest ? null : ftp);
+  guided.scale = scale;
   // Largeur de chaque bloc proportionnelle à sa durée.
-  $('g-band').innerHTML = '<div class="track">' + workout.blocks.map((b) => {
-    const h = heightPct(b.spm);
+  buildBand($('g-band'), workout.blocks, (b) => ({ h: b.spm ? heightPct(b.spm) : 0, text: b.spm ? `${b.spm} cps/min` : '' }));
+  buildBand($('g-pband'), workout.blocks, (b) => {
+    const w = blockWatts(b, ftp);
+    return w == null ? { h: 20, text: 'Échauffement' } : { h: powerHeightPct(w, scale), text: `${w} W` };
+  });
+  $('g-pband').hidden = !guided.power;
+  $('g-band').hidden = !guided.cadence;
+  $('guide').classList.toggle('two', guided.power && guided.cadence);
+  $('g-knob').textContent = workout.knob;
+  animateFigure();
+}
+
+function buildBand(el, blocks, shape) {
+  el.innerHTML = '<div class="track">' + blocks.map((b) => {
+    const { h, text } = shape(b);
     return `<div class="col" style="flex:${b.seconds} 1 0"><div class="shape" style="height:${h}%"></div>`
       + `<svg viewBox="0 0 ${b.seconds} 100" preserveAspectRatio="none"><path class="ok"/><path class="ko"/></svg>`
-      + `<div class="lbl" style="height:${h}%"><span class="big"></span><span class="spm">${b.spm} cps/min</span>`
-      + `<small>molette ${b.knob}</small></div><div class="cursor"></div></div>`;
+      + `<div class="lbl" style="height:${h}%"><span class="big"></span><span class="spm">${text}</span></div>`
+      + '<div class="cursor"></div></div>';
   }).join('') + '</div>';
-  animateFigure();
+}
+
+// Préparation : l'écran de la séance s'affiche, rien ne tourne avant « Démarrer ».
+function enterPrep(workout) {
+  const profile = currentProfile();
+  const isTest = workout.kind === 'test';
+  startGuided(workout, -1, { ftp: isTest ? null : (profile?.ftp ?? null), profileId: profile?.id ?? null });
+  guided.ready = true;
+  $('g-ready-text').textContent = `Règle la molette sur ${workout.knob} et installe-toi.`;
+  $('g-ready').hidden = false;
+  guided.coach.prepare();
+  render();
+}
+
+function cancelPrep() {
+  guided = null;
+  $('g-ready').hidden = true;
+  render();
 }
 
 // Secondes de séance visibles dans la bande (4 min sur téléphone, 8 sur grand écran).
@@ -231,34 +282,79 @@ function animateFigure() {
   requestAnimationFrame(frame);
 }
 
-// Enregistre la cadence de la seconde écoulée dans le bloc en cours (appelé par le chrono).
-function recordCadence(t, spm) {
+// Enregistre la seconde écoulée dans le bloc en cours (appelé par le chrono ; rien sans données).
+function recordSample(t, spm, power) {
   const p = positionAt(guided.workout, t);
   if (p.done || spm == null) return;
-  guided.history[p.index].push({ x: p.blockElapsed, spm });
+  guided.history[p.index].push({ x: p.blockElapsed, spm, power: power ?? 0 });
 }
 
-function renderGuide(spm) {
-  const { workout, history } = guided;
+// Échantillons en temps actif de toute la séance, pour le test de puissance.
+function allSamples() {
+  const out = [];
+  let start = 0;
+  guided.workout.blocks.forEach((b, i) => {
+    for (const s of guided.history[i]) out.push({ t: start + s.x, power: s.power, spm: s.spm });
+    start += b.seconds;
+  });
+  return out;
+}
+
+function renderGuide(spm, power) {
+  const { workout, history, ftp } = guided;
+  const isTest = workout.kind === 'test';
   const t = session ? session.activeSeconds : 0;
   const p = positionAt(workout, t);
   const n = workout.blocks.length;
+  const watts = (b) => blockWatts(b, ftp);
+  const wTxt = (b) => (watts(b) != null ? ` · ${watts(b)} W` : '');
   $('g-left').textContent = fmtTime(Math.ceil(p.totalRemaining));
-  $('g-now').textContent = `Bloc ${p.index + 1}/${n} · ${p.block.spm} cps/min · molette ${p.block.knob}`;
-  $('g-next').textContent = p.next
-    ? `Suivant : ${fmtTime(p.next.seconds)} à ${p.next.spm} cps/min · molette ${p.next.knob}`
-    : 'Dernier bloc';
-  const track = $('g-band').firstChild;
+  if (isTest) {
+    $('g-now').textContent = p.index === 0 ? 'Échauffement, à ton rythme' : `Palier ${p.index} · ${p.block.watts} W`;
+    $('g-next').textContent = p.next ? `Suivant : palier ${p.index + 1} · ${p.next.watts} W` : 'Dernier palier';
+  } else {
+    $('g-now').textContent = `Bloc ${p.index + 1}/${n} · ${p.block.spm} cps/min${wTxt(p.block)}`;
+    $('g-next').textContent = p.next
+      ? `Suivant : ${fmtTime(p.next.seconds)} à ${p.next.spm} cps/min${wTxt(p.next)}`
+      : 'Dernier bloc';
+  }
   const win = bandWindow(p.total);
-  track.style.width = `${(100 * p.total) / win}%`;
   const offset = bandOffset(t, p.total, win);
+  const running = session?.state === 'running';
+  const target = watts(p.block);
+  const powerOk = target != null && inPowerTarget(power, target);
+  if (guided.power) {
+    renderBand($('g-pband'), p, offset, win, {
+      big: true,
+      paths: (i) => powerPaths(history[i], watts(workout.blocks[i]), guided.scale),
+      cursor: powerHeightPct(power, guided.scale),
+      ok: powerOk,
+    });
+  }
+  const spmOk = p.block.spm != null && Math.abs(spm - p.block.spm) <= TOLERANCE;
+  if (guided.cadence) {
+    renderBand($('g-band'), p, offset, win, {
+      big: !guided.power,
+      paths: (i) => cadencePaths(history[i], workout.blocks[i].spm),
+      cursor: heightPct(spm),
+      ok: spmOk,
+    });
+  }
+  const color = (on, ok, v) => 'value' + (running && on && v > 0 ? (ok ? ' in' : ' out') : '');
+  $('v-spm').className = color(p.block.spm != null, spmOk, spm);
+  $('v-power').className = color(target != null, powerOk, power);
+}
+
+// Une bande : défilement, texte centré sur la partie visible, courbe et curseur du bloc en cours.
+function renderBand(el, p, offset, win, { big, paths, cursor, ok }) {
+  const blocks = guided.workout.blocks;
+  const track = el.firstChild;
+  track.style.width = `${(100 * p.total) / win}%`;
   track.style.transform = `translateX(${(-100 * offset) / p.total}%)`;
   let start = 0;
-  const running = session?.state === 'running';
-  const inTarget = Math.abs(spm - p.block.spm) <= TOLERANCE;
   [...track.children].forEach((col, i) => {
     // Texte centré sur la partie visible du bloc (un bloc long dépasse de l'écran).
-    const sec = workout.blocks[i].seconds;
+    const sec = blocks[i].seconds;
     const lbl = col.querySelector('.lbl');
     lbl.style.left = `calc(3px + ${(100 * Math.max(0, offset - start)) / sec}%)`;
     lbl.style.right = `calc(3px + ${(100 * Math.max(0, start + sec - offset - win)) / sec}%)`;
@@ -266,21 +362,20 @@ function renderGuide(spm) {
     col.classList.toggle('done', i < p.index);
     col.classList.toggle('now', i === p.index);
     // Bloc en cours : temps restant ; blocs à venir : leur durée.
-    col.querySelector('.big').textContent = i === p.index ? fmtTime(Math.ceil(p.blockRemaining))
-      : i > p.index ? fmtTime(workout.blocks[i].seconds) : '';
+    col.querySelector('.big').textContent = !big ? ''
+      : i === p.index ? fmtTime(Math.ceil(p.blockRemaining)) : i > p.index ? fmtTime(sec) : '';
     if (i === p.index || i === p.index - 1) {
-      const { ok, ko } = cadencePaths(history[i], workout.blocks[i].spm);
-      col.querySelector('.ok').setAttribute('d', ok);
-      col.querySelector('.ko').setAttribute('d', ko);
+      const d = paths(i);
+      col.querySelector('.ok').setAttribute('d', d.ok);
+      col.querySelector('.ko').setAttribute('d', d.ko);
     }
     if (i === p.index) {
       const cur = col.querySelector('.cursor');
-      cur.style.left = `calc(3px + (100% - 6px) * ${p.blockElapsed / p.block.seconds})`;
-      cur.style.height = `${heightPct(spm)}%`;
-      cur.className = 'cursor' + (inTarget ? ' ok' : '');
+      cur.style.left = `calc(3px + (100% - 6px) * ${p.blockElapsed / sec})`;
+      cur.style.height = `${cursor}%`;
+      cur.className = 'cursor' + (ok ? ' ok' : '');
     }
   });
-  $('v-spm').className = 'value' + (running && spm > 0 ? (inTarget ? ' in' : ' out') : '');
 }
 
 function renderVoiceButton() {
@@ -376,9 +471,17 @@ function startTimer() {
     if (guided && session.state === 'running') {
       const t = session.activeSeconds;
       const fresh = session.lastDataAt != null && now - session.lastDataAt < 5000;
-      guided.coach.update(t, fresh ? session.current.strokeRate : null);
-      recordCadence(t, fresh ? session.current.strokeRate : null);
-      if (positionAt(guided.workout, t).done) { finishSession(now); return; }
+      const spm = fresh ? session.current.strokeRate : null;
+      const power = fresh ? session.current.power : null;
+      guided.coach.update(t, spm, power);
+      recordSample(t, spm, power);
+      const isTest = guided.workout.kind === 'test';
+      const stop = isTest && shouldStopTest(guided.workout, allSamples(), t, guided.since);
+      if (stop || positionAt(guided.workout, t).done) {
+        if (isTest) guided.coach.testEnd();
+        finishSession(now);
+        return;
+      }
     }
     save();
     render();
@@ -398,22 +501,35 @@ $('btn-connect').addEventListener('click', async () => {
   }
 });
 
-$('btn-start').addEventListener('click', () => {
+function startSession() {
   session = new Session();
   const now = Date.now();
   session.start(now);
   session.update(live, now);   // valeurs actuelles du rameur = point de départ
-  const w = selectedId !== 'libre' ? findWorkout(selectedId) : null;
-  if (w) {
-    startGuided(w, -1);
-    safeStorage(() => localStorage.setItem(PROG_KEY, w.id));
-    guided.coach.update(0, null);   // annonce de départ, dans le geste de l'utilisateur
-    metro.start(targetSpm);
-  }
   keepAwake();
   startTimer();
+}
+
+$('btn-start').addEventListener('click', () => {
+  if (selectedId !== 'libre') { enterPrep(findWorkout(selectedId)); return; }
+  startSession();
   render();
 });
+
+// « Démarrer » de la préparation : la séance guidée commence vraiment.
+$('btn-go').addEventListener('click', () => {
+  const w = guided.workout;
+  guided.ready = false;
+  startSession();
+  safeStorage(() => localStorage.setItem(PROG_KEY, w.id));
+  safeStorage(() => localStorage.setItem(PROFILE_KEY, JSON.stringify({ profileId: guided.profileId, ftp: guided.ftp })));
+  guided.coach.update(0, null);   // annonce de départ, dans le geste de l'utilisateur
+  metro.start(targetSpm);
+  save();
+  render();
+});
+
+$('btn-change').addEventListener('click', cancelPrep);
 
 $('btn-pause').addEventListener('click', () => {
   const now = Date.now();
@@ -423,6 +539,7 @@ $('btn-pause').addEventListener('click', () => {
     metro.stop();
   } else {
     session.resume(now);
+    if (guided) guided.since = session.activeSeconds;
     guided?.coach.resume();
     if (guided) metro.start(targetSpm);
     keepAwake();
@@ -470,7 +587,12 @@ function offerResume(saved) {
     $('resume-box').hidden = true;
     const w = findWorkout(safeStorage(() => localStorage.getItem(PROG_KEY)));
     if (w) {
-      startGuided(w, saved.activeSeconds);
+      const prof = readJson(PROFILE_KEY);
+      startGuided(w, saved.activeSeconds, {
+        ftp: w.kind === 'test' ? null : (prof?.ftp ?? null),
+        profileId: prof?.profileId ?? null,
+        history: readJson(CURVES_KEY),
+      });
       guided.coach.update(saved.activeSeconds, null);
       metro.start(targetSpm);
     }
@@ -621,6 +743,7 @@ function leaveProfile() {
 
 $('btn-profile').addEventListener('click', () => {
   if (session && session.state !== 'finished') return;   // pas de changement de rameur en pleine séance
+  if (guided?.ready) cancelPrep();
   openProfile();
 });
 

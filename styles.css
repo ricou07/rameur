@@ -243,3 +243,31 @@ button.pill.profile { cursor: pointer; font-weight: 600; max-width: 40vw; overfl
 .plist button.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
 .p-ref { font-size: 1.3rem; font-weight: 700; margin: 0 0 4px; }
 #p-history { margin: 6px 0 12px; padding-left: 18px; }
+
+/* Préparation : gros bouton Démarrer par-dessus l'affichage */
+#guide { position: relative; }
+.g-ready { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 14px; padding: 16px; text-align: center; background: rgba(14, 17, 22, .78);
+  border-radius: 12px; }
+.g-ready p { font-size: 1.3rem; font-weight: 600; margin: 0; max-width: 28em; }
+#btn-go { font-size: 2rem; font-weight: 700; padding: 22px 56px; border-radius: 18px; }
+.g-ready[hidden] { display: none; }
+
+/* Deux bandes : puissance en haut, cadence plus basse en dessous */
+#guide.two #g-pband { height: clamp(150px, 27vh, 250px); margin-bottom: 6px; }
+#guide.two #g-band { height: clamp(80px, 13vh, 130px); }
+#guide.two #g-band .big { display: none; }
+#guide.two #g-band .lbl { min-height: 0; }
+.band.power .lbl { min-height: 62% !important; }
+.band.power .col.now .shape { background: #4a3c58; }
+@media (max-height: 500px) {
+  #guide.two #g-pband { height: 24vh; margin-bottom: 2px; }
+  #guide.two #g-band { height: 8vh; margin-bottom: 2px; }
+  #guide.two #g-band .spm { font-size: .8rem; }
+  #guide.two #g-pband .big { font-size: 1.7rem; }
+  #btn-go { font-size: 1.6rem; padding: 14px 44px; }
+}
+@media (max-width: 600px) {
+  #guide.two #g-pband { height: 22vh; }
+  #guide.two #g-band { height: 11vh; }
+}

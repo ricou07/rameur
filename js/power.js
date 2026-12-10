@@ -14,7 +14,7 @@ export function inPowerTarget(watts, target) {
 
 // Watts qui remplissent toute la hauteur de la bande.
 export function powerScale(ftp) {
-  return ftp ? 1.5 * ftp : 400;
+  return ftp ? 1.5 * ftp : 250;
 }
 
 export function powerHeightPct(watts, scale) {
