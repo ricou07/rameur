@@ -39,3 +39,37 @@ test('wattsRange : plage des watts de la séance', () => {
   assert.equal(wattsRange(findWorkout('fractionne-minute'), 150), '75–165 W');
   assert.equal(wattsRange(findWorkout('fractionne-minute'), null), null);
 });
+
+import { adjustReference } from '../js/power.js';
+import { workoutSeconds } from '../js/workouts.js';
+import { buildTestWorkout } from '../js/powertest.js';
+
+// Historique seconde par seconde : power(bloc) pour chaque bloc.
+const hist = (w, power) => w.blocks.map((b) => Array.from({ length: b.seconds }, (_, x) => ({ x, power: power(b) })));
+const frac = findWorkout('fractionne-minute');
+const end = (w) => workoutSeconds(w);
+
+test('adjustReference : +2 % si les blocs durs sont largement tenus', () => {
+  assert.equal(adjustReference(frac, 150, hist(frac, (b) => (b.pct === 110 ? 172 : 80)), end(frac)), 153);
+});
+
+test('adjustReference : pas de hausse si un bloc dur a craqué', () => {
+  let n = 0;
+  const h = hist(frac, (b) => (b.pct === 110 ? (n++ < 60 ? 158 : 175) : 80));
+  assert.equal(adjustReference(frac, 150, h, end(frac)), null);
+});
+
+test('adjustReference : -2 % si les blocs durs sont nettement manqués, rien entre les deux', () => {
+  assert.equal(adjustReference(frac, 150, hist(frac, (b) => (b.pct === 110 ? 150 : 80)), end(frac)), 147);
+  assert.equal(adjustReference(frac, 150, hist(frac, (b) => (b.pct === 110 ? 160 : 80)), end(frac)), null);
+});
+
+test('adjustReference : seulement les blocs durs finis, hors force et hors test', () => {
+  assert.equal(adjustReference(frac, 150, hist(frac, () => 172), 350), null);
+  const force = findWorkout('force-lente');
+  assert.equal(adjustReference(force, 150, hist(force, (b) => (b.pct >= 95 ? 0 : 80)), end(force)), null);
+  const lent = findWorkout('long-regulier');
+  assert.equal(adjustReference(lent, 150, hist(lent, () => 300), end(lent)), null);
+  const t = buildTestWorkout();
+  assert.equal(adjustReference(t, 150, hist(t, () => 300), 2580), null);
+});

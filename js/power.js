@@ -42,3 +42,24 @@ export function wattsRange(w, ftp) {
   const all = w.blocks.map((b) => blockWatts(b, ftp)).filter((x) => x != null);
   return all.length ? `${Math.min(...all)}–${Math.max(...all)} W` : null;
 }
+
+// Ajustement de la référence après une séance : compare les watts tenus dans les blocs durs finis
+// (≥ 95 %, hors force) à la cible. Renvoie la nouvelle référence, ou null si elle ne change pas.
+// history[i] = [{ x, power }] pour le bloc i ; endT = temps actif à la fin.
+export function adjustReference(w, ftp, history, endT) {
+  if (w.kind === 'test' || !ftp) return null;
+  const ratios = [];
+  let end = 0;
+  w.blocks.forEach((blk, i) => {
+    end += blk.seconds;
+    const samples = history[i] || [];
+    if (!(blk.pct >= 95) || isForceBlock(w, blk) || end > endT || !samples.length) return;
+    const avg = samples.reduce((a, s) => a + s.power, 0) / samples.length;
+    ratios.push(avg / blockWatts(blk, ftp));
+  });
+  if (!ratios.length) return null;
+  const mean = ratios.reduce((a, r) => a + r, 0) / ratios.length;
+  if (mean >= 1.02 && ratios.every((r) => r >= 0.97)) return Math.round(ftp * 1.02);
+  if (mean < 0.93) return Math.round(ftp * 0.98);
+  return null;
+}
