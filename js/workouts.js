@@ -2,6 +2,8 @@
 // Une séance a une seule molette (knob, 1 à 10), réglée avant le départ.
 // Un bloc = { seconds, spm (cadence cible, coups/min), pct (puissance cible, en % de la référence) }.
 
+import { buildTestWorkout, TEST_ID } from './powertest.js';
+
 export const FAMILIES = { cardio: 'Cardio', endurance: 'Endurance', muscu: 'Musculation' };
 export const LEVELS = { facile: 'Facile', moyen: 'Moyen', dur: 'Dur' };
 
@@ -56,18 +58,24 @@ export function workoutSeconds(w) {
 }
 
 export function findWorkout(id) {
+  if (id === TEST_ID) return buildTestWorkout();
   return WORKOUTS.find((w) => w.id === id);
 }
 
 export function validateWorkout(w) {
   const errors = [];
   if (!w.id || !w.name) errors.push('id ou nom manquant');
-  if (!(w.family in FAMILIES)) errors.push(`famille inconnue : ${w.family}`);
+  const isTest = w.kind === 'test';
+  if (!(w.family in FAMILIES) && !isTest) errors.push(`famille inconnue : ${w.family}`);
   if (!(w.level in LEVELS)) errors.push(`niveau inconnu : ${w.level}`);
   if (!(Number.isInteger(w.knob) && w.knob >= 1 && w.knob <= 10)) errors.push('molette');
   if (!Array.isArray(w.blocks) || w.blocks.length === 0) errors.push('aucun bloc');
   (w.blocks || []).forEach((x, i) => {
     if (!(x.seconds > 0)) errors.push(`bloc ${i + 1} : durée`);
+    if (isTest) {
+      if (x.spm != null || !(x.watts == null || x.watts > 0)) errors.push(`bloc ${i + 1} : palier`);
+      return;
+    }
     if (!(x.spm >= 10 && x.spm <= 50)) errors.push(`bloc ${i + 1} : cadence`);
     if (!(Number.isInteger(x.pct) && x.pct >= 30 && x.pct <= 150)) errors.push(`bloc ${i + 1} : puissance`);
   });
