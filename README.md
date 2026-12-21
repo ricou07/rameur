@@ -90,3 +90,8 @@ servie à `https://<pseudo>.github.io/<dépôt>/`.
 - Après chaque séance ciblée d'au moins 10 min, la référence monte ou baisse de 2 % au plus selon
   les blocs durs (≥ 95 %, hors musculation). L'écran de fin l'indique.
 - Une seule molette par séance (champ `knob` de la séance), dite avant le gros bouton « Démarrer ».
+
+## Choix des séances
+
+36 séances guidées (12 par domaine, de 15 à 30 minutes). On choisit d'abord le domaine (Cardio,
+Endurance, Musculation), puis la séance ; « ← Domaines » revient en arrière.

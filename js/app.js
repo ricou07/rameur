@@ -40,6 +40,7 @@ let wakeLock = null;
 let live = {};            // dernières valeurs reçues, affichées même avant « Démarrer »
 let previousScreen = 'screen-connect';
 let selectedId = 'libre'; // séance choisie dans la liste
+let pickerFamily = null;  // domaine ouvert dans la liste (null : choix du domaine)
 let guided = null;        // { workout, coach } pendant une séance guidée
 let profiles = loadProfiles(localStorage);   // { activeId, list }
 const voice = createVoice(localStorage);
@@ -140,7 +141,7 @@ function render() {
   $('screen-live').classList.toggle('guided', !!guided);
   if (guided) renderGuide(c.strokeRate || 0, c.power || 0);
   else { $('v-spm').className = 'value'; $('v-power').className = 'value'; }
-  $('btn-start').hidden = state !== 'idle' || !!guided;
+  $('btn-start').hidden = state !== 'idle' || !!guided || pickerFamily != null;
   $('btn-pause').hidden = state === 'idle';
   $('btn-pause').textContent = state === 'paused' ? 'Reprendre' : 'Pause';
   $('btn-finish').hidden = state === 'idle';
@@ -160,9 +161,23 @@ function renderPicker() {
     html += card(TEST_ID, 'Test de puissance', `Environ 15 min · molette 5 · une seule fois, pour avoir tes watts cibles.`);
   }
   html += '</div>';
-  for (const f of listByFamily()) {
-    if (!f.workouts.length) continue;
-    html += `<div class="family"><h3>${f.label}</h3><div class="cards">`;
+  const families = listByFamily().filter((f) => f.workouts.length);
+  const open = families.find((f) => f.family === pickerFamily);
+  if (!open) {
+    // Étape 1 : choisir un domaine.
+    html += '<div class="family"><h3>Séances guidées</h3><div class="cards">';
+    for (const f of families) {
+      const mins = f.workouts.map((w) => Math.round(workoutSeconds(w) / 60));
+      html += `<button class="wcard fcard" data-family="${f.family}"><span class="wtitle">${f.label}</span>`
+        + `<span class="wmeta">${f.workouts.length} séances · ${Math.min(...mins)} à ${Math.max(...mins)} min · `
+        + `molette ${f.workouts[0].knob}</span></button>`;
+    }
+    $('picker-list').innerHTML = html + '</div></div>';
+    return;
+  }
+  // Étape 2 : les séances du domaine choisi.
+  for (const f of [open]) {
+    html = `<button class="link fback">← Domaines</button><div class="family"><h3>${f.label}</h3><div class="cards">`;
     for (const w of f.workouts) {
       const total = workoutSeconds(w);
       const range = wattsRange(w, ftp);
@@ -180,8 +195,10 @@ function barHeight(spm) {
 }
 
 $('picker-list').addEventListener('click', (e) => {
+  if (e.target.closest('.fback')) { pickerFamily = null; renderPicker(); render(); return; }
   const btn = e.target.closest('.wcard');
   if (!btn) return;
+  if (btn.dataset.family) { pickerFamily = btn.dataset.family; renderPicker(); render(); window.scrollTo(0, 0); return; }
   selectedId = btn.dataset.id;
   for (const b of document.querySelectorAll('.wcard')) b.classList.toggle('sel', b === btn);
   $('btn-start').textContent = selectedId === 'libre' ? 'Démarrer' : 'Préparer la séance';
