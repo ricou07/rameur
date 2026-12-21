@@ -52,3 +52,13 @@ test('listByFamily : familles dans l\'ordre, tri par niveau puis durée', () => 
 test('molette : 5 en cardio et endurance, 8 en musculation', () => {
   for (const w of WORKOUTS) assert.equal(w.knob, w.family === 'muscu' ? 8 : 5, w.id);
 });
+
+test('12 séances par domaine, toutes entre 15 et 30 minutes', () => {
+  for (const f of ['cardio', 'endurance', 'muscu']) {
+    assert.equal(WORKOUTS.filter((w) => w.family === f).length, 12, f);
+  }
+  for (const w of WORKOUTS) {
+    const s = workoutSeconds(w);
+    assert.ok(s >= 900 && s <= 1800, `${w.id} : ${s} s`);
+  }
+});
